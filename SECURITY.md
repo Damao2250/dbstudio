@@ -78,4 +78,6 @@ cargo audit
 npm audit
 ```
 
-CI 会在每次 push 时跑完整测试；建议在发布前手动跑一次 `cargo audit` 与 `npm audit`。
+CI 的 Security 工作流会在每次 push / PR 跑 `cargo audit`、`npm audit` 与 gitleaks；发布前也建议本地再跑一次。
+
+当前 `cargo audit` / `npm audit` 均为 0 漏洞；为修复上游通告而临时 vendored 的依赖见 `vendor/README.md`。

@@ -5,6 +5,16 @@
 
 ## [Unreleased]
 
+### 安全
+
+- **依赖安全清零**：`tiberius` 升级到 0.13（移除旧 `rustls 0.21` / `rustls-webpki 0.101`），
+  `curve25519-dalek` 升级到 5.1.0，`webpki-root-certs` 升级到 1.0.10；`cross-spawn`
+  锁定到 7.1.2。`cargo audit` 与 `npm audit` 当前均为 0 漏洞。
+- **Snowflake 依赖补丁**：本地 vendored `snowflake-api 0.14.0` 修复关闭 `cert-auth`
+  时的 cfg 编译 bug，移除未使用的 `rsa 0.9`；vendored `quick-xml 0.41.0` 源码
+  （版本号保持 0.38.4 以满足 `object_store 0.12` 约束）修复两个 DoS 通告。
+  详见 `vendor/README.md`。
+
 ### 新增
 
 - **全量功能审查修复**：Oracle / 达梦 / Snowflake 查询与连接超时；Snowflake
