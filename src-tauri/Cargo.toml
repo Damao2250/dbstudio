@@ -30,7 +30,7 @@ serde_json = "1"
 tokio = { version = "1", features = ["rt-multi-thread", "sync", "time", "macros", "process", "io-util"] }
 mysql_async = { version = "0.37", features = ["default-rustls-ring"] }
 tiberius = { version = "0.13", default-features = false, features = ["rustls", "tds73", "chrono"] }
-redis = { version = "0.32", features = ["tokio-comp", "connection-manager", "tokio-rustls-comp", "sentinel"] }
+redis = { version = "1.8", features = ["tokio-comp", "connection-manager", "tokio-rustls-comp", "sentinel"] }
 mongodb = "3"
 oracle-rs = "0.1.7"
 snowflake-api = { version = "0.14", default-features = false }
