@@ -1,0 +1,101 @@
+[package]
+name = "dbstudio"
+version = "0.3.0"
+description = "DB Studio - an open-source multi-database GUI client (MySQL, PostgreSQL, SQLite, SQL Server, Redis, MongoDB, Oracle, Snowflake, DM)"
+authors = ["Damao <damao2250@gmail.com>"]
+license = "MIT"
+readme = "../README.md"
+repository = "https://github.com/Damao2250/dbstudio"
+homepage = "https://github.com/Damao2250/dbstudio#readme"
+keywords = ["database", "gui", "tauri", "mysql", "postgresql"]
+categories = ["database", "gui"]
+rust-version = "1.87"
+edition = "2024"
+
+[lib]
+# The `_lib` suffix may seem redundant but it is necessary
+# to make the lib name unique and wouldn't conflict with the bin name.
+# This seems to be only an issue on Windows, see https://github.com/rust-lang/cargo/issues/8519
+name = "dbstudio_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-opener = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "sync", "time", "macros", "process", "io-util"] }
+mysql_async = { version = "0.37", features = ["default-rustls-ring"] }
+tiberius = { version = "0.12", default-features = false, features = ["rustls", "tds73", "chrono"] }
+redis = { version = "0.32", features = ["tokio-comp", "connection-manager", "tokio-rustls-comp", "sentinel"] }
+mongodb = "3"
+oracle-rs = "0.1.7"
+snowflake-api = "0.14"
+tokio-dameng = "0.1"
+arrow-array = "57"
+arrow-schema = "57"
+arrow-cast = "57"
+tokio-util = { version = "0.7", features = ["compat"] }
+tokio-postgres = { version = "0.7", features = [
+  "with-chrono-0_4",
+  "with-serde_json-1",
+  "with-uuid-1",
+] }
+tokio-postgres-rustls = "0.14"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+rustls-pemfile = "2"
+webpki-roots = "1"
+tauri-plugin-dialog = "2"
+tauri-plugin-clipboard-manager = "2"
+keyring = "4"
+dirs = "7"
+# SSH 隧道：纯 Rust，用 ring 后端避免 aws-lc 的 cmake/nasm 依赖
+russh = { version = "0.65", default-features = false, features = ["ring", "rsa", "flate2"] }
+rusqlite = { version = "0.43", features = ["bundled", "column_decltype"] }
+thiserror = "2"
+uuid = { version = "1", features = ["v4"] }
+chrono = "0.4"
+async-trait = "0.1"
+futures-util = "0.3"
+base64 = "0.22"
+flate2 = "1"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+tracing-appender = "0.2"
+calamine = "0.38.0"
+# AI 助手 / HTTP 隧道用；Tauri 已经在依赖树里，复用同一份
+reqwest = { version = "0.13", default-features = false, features = ["json", "rustls-no-provider", "charset", "socks"] }
+
+[dev-dependencies]
+rand = "0.10"
+proptest = "1"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.60", features = [
+  "Win32_Foundation",
+  "Win32_Security_Cryptography",
+  "Win32_System_Console",
+] }
+
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+tauri-plugin-window-state = "2"
+tauri-plugin-single-instance = "2"
+
+# Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = 3
+panic = "abort"
+strip = true
+
+# Windows 链接器 PDB 有模块数量上限；依赖较多时 debug=2 会触发 LNK1140。
+# 开发 / 测试构建关闭调试符号，release 仍按上面的配置。
+[profile.dev]
+debug = 0
+
+[profile.test]
+debug = 0

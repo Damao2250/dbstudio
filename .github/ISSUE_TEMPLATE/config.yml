@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 安全问题
+    url: https://github.com/Damao2250/dbstudio/security/policy
+    about: 请勿用公开 Issue 报告漏洞，见 SECURITY.md
+  - name: 使用问题 / 讨论
+    url: https://github.com/Damao2250/dbstudio/discussions
+    about: 不确定是不是 bug？先来讨论区聊聊

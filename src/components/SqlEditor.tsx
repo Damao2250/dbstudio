@@ -1,0 +1,293 @@
+import { useEffect, useMemo, useRef } from 'react';
+import { EditorState, Compartment } from '@codemirror/state';
+import {
+  EditorView,
+  keymap,
+  lineNumbers,
+  highlightActiveLine,
+  highlightActiveLineGutter,
+  drawSelection,
+  dropCursor,
+  rectangularSelection,
+  crosshairCursor,
+  highlightSpecialChars,
+} from '@codemirror/view';
+import {
+  defaultKeymap,
+  history,
+  historyKeymap,
+  indentWithTab,
+} from '@codemirror/commands';
+import { search, searchKeymap, openSearchPanel } from '@codemirror/search';
+import {
+  bracketMatching,
+  foldGutter,
+  foldKeymap,
+  indentOnInput,
+  syntaxHighlighting,
+  defaultHighlightStyle,
+} from '@codemirror/language';
+import {
+  autocompletion,
+  closeBrackets,
+  closeBracketsKeymap,
+  completionKeymap,
+  type CompletionContext,
+  type CompletionResult,
+} from '@codemirror/autocomplete';
+import { MSSQL, MySQL, PostgreSQL, SQLite, StandardSQL, sql } from '@codemirror/lang-sql';
+import { darkExt, lightExt } from '../lib/editorTheme';
+import { REDIS_COMMANDS } from '../lib/redisCommands';
+import { useApp } from '../store/app';
+import type { DbKind } from '../lib/types';
+
+const dialectCompartment = new Compartment();
+const themeCompartment = new Compartment();
+const fontCompartment = new Compartment();
+const completionCompartment = new Compartment();
+
+/** 字号单独一个 compartment：改选项时只重配字号，不重建整个编辑器 */
+const fontExt = (size: number) =>
+  EditorView.theme({
+    '&': { height: '100%', fontSize: `${size}px` },
+    '.cm-scroller': {
+      fontFamily: 'var(--font-mono)',
+      lineHeight: '1.55',
+    },
+  });
+
+export interface SqlEditorHandle {
+  /** 用格式化后的文本替换整个文档（保留撤销历史） */
+  replaceAll: (text: string) => void;
+  /** 在光标 / 选区处插入文本 */
+  insertText: (text: string) => void;
+  /** 打开查找面板 */
+  find: () => void;
+  /** 取当前选区或全文 */
+  getSelectionOrAll: () => string;
+}
+
+interface Props {
+  value: string;
+  onChange: (v: string) => void;
+  onRun: (sql: string) => void;
+  kind: DbKind;
+  handleRef?: React.MutableRefObject<SqlEditorHandle | null>;
+  /** 表名 -> 列名，用于自动补全 */
+  schema?: Record<string, string[]>;
+  /** 深色 / 浅色 */
+  dark?: boolean;
+}
+
+/** Redis 命令补全：输入字母或 Ctrl+Space 时给出命令清单。 */
+function redisCompletion(ctx: CompletionContext): CompletionResult | null {
+  const word = ctx.matchBefore(/[A-Za-z]*/);
+  if (!word || (word.from === word.to && !ctx.explicit)) return null;
+  return {
+    from: word.from,
+    options: REDIS_COMMANDS.map((c) => ({
+      label: c.label,
+      detail: c.detail,
+      apply: c.apply,
+      type: 'keyword',
+    })),
+  };
+}
+
+export function SqlEditor({ value, onChange, onRun, kind, schema, dark = true, handleRef }: Props) {
+  const hostRef = useRef<HTMLDivElement | null>(null);
+  const viewRef = useRef<EditorView | null>(null);
+  const runRef = useRef(onRun);
+  const changeRef = useRef(onChange);
+  runRef.current = onRun;
+  changeRef.current = onChange;
+
+  useEffect(() => {
+    if (!hostRef.current) return;
+
+    const view = new EditorView({
+      parent: hostRef.current,
+      state: EditorState.create({
+        doc: value,
+        extensions: [
+          lineNumbers({
+            domEventHandlers: {
+              // 点行号 = 选中整行（Navicat / 大多数 SQL 编辑器的习惯），
+              // Shift+点 = 从当前光标扩选到这一行。
+              // 没有这个，用户想「选中一行只执行这一行」时无从下手。
+              mousedown(view, line, event) {
+                const shift = (event as MouseEvent).shiftKey === true;
+                const anchor = shift ? view.state.selection.main.anchor : line.from;
+                const head = shift
+                  ? line.from < anchor
+                    ? line.from
+                    : line.to
+                  : line.to;
+                view.dispatch({ selection: { anchor, head } });
+                view.focus();
+                return true;
+              },
+            },
+          }),
+          highlightActiveLineGutter(),
+          highlightSpecialChars(),
+          history(),
+          foldGutter(),
+          drawSelection(),
+          dropCursor(),
+          EditorState.allowMultipleSelections.of(true),
+          indentOnInput(),
+          syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
+          bracketMatching(),
+          closeBrackets(),
+          completionCompartment.of(
+            autocompletion({ override: kind === 'redis' ? [redisCompletion] : undefined }),
+          ),
+          rectangularSelection(),
+          crosshairCursor(),
+          highlightActiveLine(),
+          search({ top: true }),
+          keymap.of([
+            {
+              key: 'Mod-Enter',
+              preventDefault: true,
+              run: (v) => {
+                const sel = v.state.selection.main;
+                const text = sel.empty
+                  ? v.state.doc.toString()
+                  : v.state.sliceDoc(sel.from, sel.to);
+                runRef.current(text);
+                return true;
+              },
+            },
+            ...searchKeymap,
+            ...closeBracketsKeymap,
+            ...defaultKeymap,
+            ...historyKeymap,
+            ...foldKeymap,
+            ...completionKeymap,
+            indentWithTab,
+          ]),
+          themeCompartment.of(dark ? darkExt : lightExt),
+          fontCompartment.of(fontExt(useApp.getState().settings.editorFontSize)),
+          dialectCompartment.of(sql({ dialect: MySQL })),
+          EditorView.updateListener.of((u) => {
+            if (u.docChanged) changeRef.current(u.state.doc.toString());
+          }),
+        ],
+      }),
+    });
+    viewRef.current = view;
+    return () => {
+      view.destroy();
+      viewRef.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // 外部值变化（如从历史记录载入）时同步到编辑器
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view) return;
+    const cur = view.state.doc.toString();
+    if (cur !== value) {
+      view.dispatch({ changes: { from: 0, to: cur.length, insert: value } });
+    }
+  }, [value]);
+
+  // 暴露命令给父组件
+  useEffect(() => {
+    if (!handleRef) return;
+    handleRef.current = {
+      replaceAll: (text: string) => {
+        const view = viewRef.current;
+        if (!view) return;
+        view.dispatch({
+          changes: { from: 0, to: view.state.doc.length, insert: text },
+        });
+        view.focus();
+      },
+      insertText: (text: string) => {
+        const view = viewRef.current;
+        if (!view) return;
+        view.dispatch(view.state.replaceSelection(text));
+        view.focus();
+      },
+      find: () => {
+        const view = viewRef.current;
+        if (!view) return;
+        view.focus();
+        openSearchPanel(view);
+      },
+      getSelectionOrAll: () => {
+        const view = viewRef.current;
+        if (!view) return '';
+        const sel = view.state.selection.main;
+        return sel.empty
+          ? view.state.doc.toString()
+          : view.state.sliceDoc(sel.from, sel.to);
+      },
+    };
+    return () => {
+      handleRef.current = null;
+    };
+  }, [handleRef]);
+
+  // 主题切换
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view) return;
+    view.dispatch({ effects: themeCompartment.reconfigure(dark ? darkExt : lightExt) });
+  }, [dark]);
+
+  // 字号跟着「工具 → 选项」走，不重建编辑器（保住撤销历史）
+  const editorFontSize = useApp((s) => s.settings.editorFontSize);
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view) return;
+    view.dispatch({ effects: fontCompartment.reconfigure(fontExt(editorFontSize)) });
+  }, [editorFontSize]);
+
+  // 自动补全开关（工具 → 选项 → 代码补全）
+  const autoComplete = useApp((s) => s.settings.autoComplete);
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view) return;
+    view.dispatch({
+      effects: completionCompartment.reconfigure(
+        autoComplete
+          ? autocompletion({ override: kind === 'redis' ? [redisCompletion] : undefined })
+          : [],
+      ),
+    });
+  }, [autoComplete, kind]);
+
+  // 方言 / schema 变化时重建 SQL 扩展（补全数据源）
+  const schemaKey = useMemo(() => JSON.stringify(schema ?? {}), [schema]);
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view) return;
+    const dialect =
+      kind === 'postgres' || kind === 'gauss'
+        ? PostgreSQL
+        : kind === 'sqlite'
+          ? SQLite
+          : kind === 'sqlserver'
+            ? MSSQL
+            : kind === 'redis' ||
+                kind === 'mongodb' ||
+                kind === 'oracle' ||
+                kind === 'snowflake' ||
+                kind === 'dm'
+              ? StandardSQL
+              : MySQL;
+    const parsed = schemaKey && schemaKey !== '{}' ? JSON.parse(schemaKey) : undefined;
+    view.dispatch({
+      effects: dialectCompartment.reconfigure(
+        sql({ dialect, schema: parsed, upperCaseKeywords: true }),
+      ),
+    });
+  }, [kind, schemaKey]);
+
+  return <div className="editor-host" ref={hostRef} />;
+}

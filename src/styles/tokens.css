@@ -1,0 +1,278 @@
+/* ============================================================
+   DB Studio — Design Tokens
+   ------------------------------------------------------------
+   这一层只定义变量，不写具体组件样式。
+   旧变量（--bg / --text / --accent …）保留并映射到新 token，
+   这样 App.css 里已有的 147KB 规则可以逐步迁移，不会一次性崩掉。
+   ============================================================ */
+
+:root {
+  /* ---- 尺寸 ---- */
+  --ui-space-1: 2px;
+  --ui-space-2: 4px;
+  --ui-space-3: 6px;
+  --ui-space-4: 8px;
+  --ui-space-5: 12px;
+  --ui-space-6: 16px;
+  --ui-space-7: 24px;
+
+  --ui-radius-sm: 3px;
+  --ui-radius-md: 5px;
+  --ui-radius-lg: 8px;
+  --ui-radius-pill: 999px;
+
+  --ui-control-sm: 24px;
+  --ui-control-md: 28px;
+  --ui-control-lg: 32px;
+
+  --ui-row-compact: 24px;
+  --ui-row-normal: 26px;
+  --ui-row-comfortable: 30px;
+
+  /* ---- 字体 ---- */
+  --ui-font-ui: 12px;
+  --ui-font-ui-lg: 13px;
+  --ui-font-mono: 12px;
+  --ui-font-title: 15px;
+  --ui-font-dialog-title: 14px;
+  --ui-line-height: 1.45;
+
+  /* ---- 动效 ---- */
+  --ui-motion-fast: 120ms;
+  --ui-motion-base: 180ms;
+  --ui-ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  /* ---- 阴影 ---- */
+  --ui-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.18);
+  --ui-shadow-2: 0 6px 18px rgba(0, 0, 0, 0.28);
+  --ui-shadow-3: 0 18px 48px rgba(0, 0, 0, 0.42);
+
+  /* ---- 布局高度 ---- */
+  --h-titlebar: 34px;
+  --h-menubar: 28px;
+  --h-tabbar: 34px;
+  --h-toolbar: 56px;
+  --h-statusbar: 26px;
+
+  /* ---- 深色主题（默认） ---- */
+  --ui-bg-canvas: #1f2124;
+  --ui-bg-surface: #26292d;
+  --ui-bg-elevated: #2f3338;
+  --ui-bg-sunken: #191b1e;
+  --ui-bg-hover: #343a41;
+  --ui-bg-active: #2f6fd0;
+
+  --ui-border-subtle: #30353a;
+  --ui-border-default: #3a3f45;
+  --ui-border-strong: #4a5158;
+
+  --ui-text-primary: #c7ccd1;
+  --ui-text-secondary: #8b949e;
+  --ui-text-tertiary: #6b737c;
+  --ui-text-disabled: #555c64;
+  --ui-text-inverse: #ffffff;
+
+  --ui-accent: #2f6fd0;
+  --ui-accent-hover: #4a86e8;
+  --ui-accent-subtle: rgba(47, 111, 208, 0.16);
+  --ui-focus-ring: #4a86e8;
+
+  --ui-success: #3fb950;
+  --ui-warning: #d29922;
+  --ui-danger: #f85149;
+  --ui-info: #58a6ff;
+
+  --ui-selection: #2f6fd0;
+  --ui-row-odd: #23262a;
+  --ui-row-hover: #2b3036;
+  --ui-row-selected: #2f6fd0;
+  --ui-grid-line: #30353a;
+  --ui-head-top: #2b3036;
+  --ui-head-bottom: #24282c;
+
+  --ui-code-fg: #c9d1d9;
+  --ui-code-accent: #79b8ff;
+  --ui-blob: #d2a8ff;
+  --ui-date: #7ee787;
+  --ui-null: #6b737c;
+  --ui-num: #79b8ff;
+
+  /* ---- 兼容旧变量 ---- */
+  --bg: var(--ui-bg-canvas);
+  --bg-2: var(--ui-bg-surface);
+  --bg-3: var(--ui-bg-elevated);
+  --bg-4: #3a3f45;
+  --bg-hover: var(--ui-bg-hover);
+  --bg-active: var(--ui-bg-active);
+  --bg-pressed: #1a1c1f;
+
+  --border: var(--ui-border-default);
+  --border-soft: var(--ui-border-subtle);
+  --border-strong: var(--ui-border-strong);
+
+  --text: var(--ui-text-primary);
+  --text-strong: #f0f2f4;
+  --text-dim: var(--ui-text-secondary);
+  --text-faint: var(--ui-text-tertiary);
+
+  --accent: var(--ui-accent);
+  --accent-hover: var(--ui-accent-hover);
+  --accent-line: var(--ui-accent);
+
+  --ok: var(--ui-success);
+  --warn: var(--ui-warning);
+  --err: var(--ui-danger);
+
+  --null: var(--ui-null);
+  --num: var(--ui-num);
+  --scroll-thumb: #4a5158;
+  --scroll-thumb-hover: #5a626b;
+
+  --bg-sunken: var(--ui-bg-sunken);
+  --bg-sunken-2: var(--ui-bg-canvas);
+  --bg-odd-idx: #24282c;
+  --code-fg: var(--ui-code-fg);
+  --code-accent: var(--ui-code-accent);
+  --blob: var(--ui-blob);
+  --date: var(--ui-date);
+
+  --row-odd: var(--ui-row-odd);
+  --row-hover: var(--ui-row-hover);
+  --row-sel: var(--ui-row-selected);
+  --grid-line: var(--ui-grid-line);
+  --head-top: var(--ui-head-top);
+  --head-bottom: var(--ui-head-bottom);
+
+  /* 数据库品牌色 */
+  --mysql: #e48e00;
+  --postgres: #4a90c4;
+  --sqlite: #4b8bb9;
+  --sqlserver: #b84a4a;
+  --redis: #d63b3b;
+  --mongodb: #4faa41;
+  --gauss: #6f8fbf;
+  --oracle: #c74634;
+  --snowflake: #29b5e8;
+  --dm: #d94f2b;
+  --mariadb: #c0765a;
+
+  /* 对象树彩色图标 */
+  --ico-db: #e8c07d;
+  --ico-table: #6a9955;
+  --ico-view: #4a88c7;
+  --ico-func: #c586c0;
+  --ico-proc: #b180d7;
+  --ico-trigger: #e8a33d;
+  --ico-event: #4ec9b0;
+  --ico-index: #d7ba7d;
+  --ico-col: #8c8c8c;
+  --ico-pk: #e8c07d;
+
+  --font-ui: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC',
+    'Hiragino Sans GB', 'Microsoft YaHei UI', 'Noto Sans CJK SC', 'Source Han Sans SC',
+    'Ubuntu', system-ui, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', 'Cascadia Mono', 'JetBrains Mono', Consolas,
+    'DejaVu Sans Mono', 'Liberation Mono', Menlo, monospace;
+}
+
+/* ---- 浅色主题：与深色同等完整度 ---- */
+:root[data-theme='light'] {
+  --ui-bg-canvas: #f5f6f7;
+  --ui-bg-surface: #ffffff;
+  --ui-bg-elevated: #f0f2f4;
+  --ui-bg-sunken: #ffffff;
+  --ui-bg-hover: #e9eef5;
+  --ui-bg-active: #0969da;
+
+  --ui-border-subtle: #e1e6ea;
+  --ui-border-default: #d0d7de;
+  --ui-border-strong: #b6c0c9;
+
+  --ui-text-primary: #24292f;
+  --ui-text-secondary: #57606a;
+  --ui-text-tertiary: #8c959f;
+  --ui-text-disabled: #afb8c1;
+  --ui-text-inverse: #ffffff;
+
+  --ui-accent: #0969da;
+  --ui-accent-hover: #0550ae;
+  --ui-accent-subtle: rgba(9, 105, 218, 0.1);
+  --ui-focus-ring: #0969da;
+
+  --ui-success: #1a7f37;
+  --ui-warning: #9a6700;
+  --ui-danger: #cf222e;
+  --ui-info: #0969da;
+
+  --ui-selection: #0969da;
+  --ui-row-odd: #fafbfc;
+  --ui-row-hover: #f0f6ff;
+  --ui-row-selected: #0969da;
+  --ui-grid-line: #e6eaee;
+  --ui-head-top: #f6f8fa;
+  --ui-head-bottom: #eef1f4;
+
+  --ui-code-fg: #24292f;
+  --ui-code-accent: #0550ae;
+  --ui-blob: #8250df;
+  --ui-date: #1a7f37;
+  --ui-null: #8c959f;
+  --ui-num: #0550ae;
+
+  /* 兼容旧变量 */
+  --bg: var(--ui-bg-canvas);
+  --bg-2: var(--ui-bg-surface);
+  --bg-3: var(--ui-bg-elevated);
+  --bg-4: #e6e9ec;
+  --bg-hover: var(--ui-bg-hover);
+  --bg-active: var(--ui-bg-active);
+  --bg-pressed: #d0d7de;
+
+  --border: var(--ui-border-default);
+  --border-soft: var(--ui-border-subtle);
+  --border-strong: var(--ui-border-strong);
+
+  --text: var(--ui-text-primary);
+  --text-strong: #0d1117;
+  --text-dim: var(--ui-text-secondary);
+  --text-faint: var(--ui-text-tertiary);
+
+  --accent: var(--ui-accent);
+  --accent-hover: var(--ui-accent-hover);
+  --accent-line: var(--ui-accent);
+
+  --ok: var(--ui-success);
+  --warn: var(--ui-warning);
+  --err: var(--ui-danger);
+
+  --null: var(--ui-null);
+  --num: var(--ui-num);
+  --scroll-thumb: #c1c8cf;
+  --scroll-thumb-hover: #a8b1ba;
+
+  --bg-sunken: var(--ui-bg-sunken);
+  --bg-sunken-2: var(--ui-bg-surface);
+  --bg-odd-idx: #f2f4f6;
+  --code-fg: var(--ui-code-fg);
+  --code-accent: var(--ui-code-accent);
+  --blob: var(--ui-blob);
+  --date: var(--ui-date);
+
+  --row-odd: var(--ui-row-odd);
+  --row-hover: var(--ui-row-hover);
+  --row-sel: var(--ui-row-selected);
+  --grid-line: var(--ui-grid-line);
+  --head-top: var(--ui-head-top);
+  --head-bottom: var(--ui-head-bottom);
+
+  --ico-db: #b8860b;
+  --ico-table: #2e7d32;
+  --ico-view: #1565c0;
+  --ico-func: #7b1fa2;
+  --ico-proc: #6a1b9a;
+  --ico-trigger: #e65100;
+  --ico-event: #00695c;
+  --ico-index: #8d6e63;
+  --ico-col: #757575;
+  --ico-pk: #b8860b;
+}

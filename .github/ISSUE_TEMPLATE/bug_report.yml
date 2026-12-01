@@ -1,0 +1,84 @@
+name: Bug 报告
+description: 功能不正常 / 崩溃 / 报错
+title: '[Bug] '
+labels: ['bug']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈！请先确认：**帮助 → 关于** 里的版本号和「后端构建于」时间。
+        如果后端命令报 `Command xxx not found`，多半是跑的是旧二进制，请先重新构建。
+
+  - type: textarea
+    id: what
+    attributes:
+      label: 现象
+      description: 发生了什么？期望是什么？
+      placeholder: |
+        实际：双击表节点后滚动条跳到底部
+        期望：滚动条不动
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      placeholder: |
+        1. 连接本地 MySQL
+        2. 展开一个有 50 张表的库
+        3. 滚动到底部，双击最后一张表
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: 版本
+      description: 帮助 → 关于 里的版本号 + 后端构建时间
+      placeholder: '0.3.0 / 后端构建于 2026-11-28 17:20'
+    validations:
+      required: true
+
+  - type: dropdown
+    id: os
+    attributes:
+      label: 操作系统
+      options:
+        - Windows 11
+        - Windows 10
+        - macOS (Apple Silicon)
+        - macOS (Intel)
+        - Linux (X11)
+        - Linux (Wayland)
+    validations:
+      required: true
+
+  - type: dropdown
+    id: db
+    attributes:
+      label: 数据源
+      options:
+        - MySQL
+        - MariaDB
+        - PostgreSQL
+        - SQLite
+        - SQL Server
+        - Redis
+        - MongoDB
+        - GaussDB
+        - Oracle
+        - Snowflake
+        - 达梦 DM
+        - 与数据源无关
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: 报错信息 / 截图
+      description: 界面上的错误文本、控制台输出、截图都可以
+      render: shell
+    validations:
+      required: false

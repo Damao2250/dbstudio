@@ -1,0 +1,36 @@
+name: 功能建议
+description: 想要一个新功能 / 改进现有功能
+title: '[Feature] '
+labels: ['enhancement']
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: 你遇到的问题
+      description: 描述场景，而不是直接说方案
+      placeholder: 我每天要在 5 个库之间搬数据，现在每次都要重新配列映射…
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 你希望的方案
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: 考虑过的替代方案
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: 影响范围
+      options:
+        - label: 涉及新的数据源驱动（需要真实数据库做集成测试）
+        - label: 涉及 UI 交互改动
+        - label: 我可以自己提 PR
