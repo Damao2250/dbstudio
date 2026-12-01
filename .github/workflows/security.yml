@@ -17,6 +17,8 @@ jobs:
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           working-directory: src-tauri
+          # Cargo.lock 仍显示 quick-xml 0.38.4，但源码是 vendored 0.41.0（见 vendor/README.md）。
+          ignore: RUSTSEC-2026-0194,RUSTSEC-2026-0195
 
   npm-audit:
     name: npm audit
