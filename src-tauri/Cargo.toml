@@ -37,7 +37,7 @@ snowflake-api = "0.14"
 tokio-dameng = "0.1"
 arrow-array = "57"
 arrow-schema = "57"
-arrow-cast = "57"
+arrow-cast = "59"
 tokio-util = { version = "0.7", features = ["compat"] }
 tokio-postgres = { version = "0.7", features = [
   "with-chrono-0_4",
