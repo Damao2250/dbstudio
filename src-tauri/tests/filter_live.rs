@@ -25,6 +25,22 @@ fn cfg() -> ConnConfig {
     }
 }
 
+
+/// 这些测试依赖一张固定的演示表；CI 的 MySQL 是全新实例，
+/// 不能假设本地开发库里的 demo_orders 已经存在。
+async fn ensure_demo_orders(conn: &std::sync::Arc<dyn dbstudio_lib::driver::Connection>) {
+    conn.exec(
+        "CREATE TABLE IF NOT EXISTS `damao-test`.`demo_orders` (           `id` INT PRIMARY KEY,           `order_no` VARCHAR(32) NOT NULL,           `customer` VARCHAR(64),           `amount` DECIMAL(10,2),           `qty` INT,           `paid` TINYINT,           `memo` VARCHAR(255),           `meta` JSON         )",
+    )
+    .await
+    .expect("创建 demo_orders");
+    conn.exec(
+        "INSERT IGNORE INTO `damao-test`.`demo_orders`            (`id`,`order_no`,`customer`,`amount`,`qty`,`paid`,`memo`,`meta`) VALUES            (1,'SO20260001','张伟',1200.00,5,1,'vip',NULL),           (2,'SO20260002','李娜',800.00,2,0,'',NULL),           (3,'SO20260003','张伟',300.00,1,1,NULL,NULL),           (4,'SO20260004','王强',1500.00,4,1,'50%',NULL),           (5,'SO20260005','李娜',600.00,4,0,NULL,NULL)",
+    )
+    .await
+    .expect("写入 demo_orders");
+}
+
 #[tokio::test]
 async fn distinct_values_returns_real_values() {
     let d = driver_for(DbKind::Mysql).unwrap();
@@ -35,6 +51,7 @@ async fn distinct_values_returns_real_values() {
             return;
         }
     };
+    ensure_demo_orders(&conn).await;
     let dia = conn.dialect();
     let sql = dia.distinct_values("damao-test", "demo_orders", "customer", 100);
     assert!(sql.contains("GROUP BY"), "去重值应该用 GROUP BY: {sql}");
@@ -58,6 +75,7 @@ async fn distinct_values_limit_is_respected() {
         Ok(c) => c,
         Err(_) => return,
     };
+    ensure_demo_orders(&conn).await;
     let dia = conn.dialect();
     let sql = dia.distinct_values("damao-test", "demo_orders", "customer", 2);
     let (_, rows) = conn.query_rows(&sql, 2).await.expect("查询");
@@ -71,6 +89,7 @@ async fn structured_filter_sql_runs() {
         Ok(c) => c,
         Err(_) => return,
     };
+    ensure_demo_orders(&conn).await;
     let dia = conn.dialect();
 
     // 模拟前端 compileFilters 的产出
@@ -105,6 +124,7 @@ async fn like_escape_prevents_wildcard_injection() {
         Ok(c) => c,
         Err(_) => return,
     };
+    ensure_demo_orders(&conn).await;
     let dia = conn.dialect();
     // 用户输入 50% 时应该按字面量匹配，而不是「以 50 开头」
     // LIKE '%50\%%' ESCAPE '\'  —— 匹配「字面量 50%」
@@ -135,6 +155,7 @@ async fn advanced_filter_nesting_runs() {
         Ok(c) => c,
         Err(_) => return,
     };
+    ensure_demo_orders(&conn).await;
     let dia = conn.dialect();
     let t = dia.qualify("damao-test", "demo_orders");
 
@@ -197,6 +218,7 @@ async fn advanced_filter_empty_is_noop() {
         Ok(c) => c,
         Err(_) => return,
     };
+    ensure_demo_orders(&conn).await;
     let dia = conn.dialect();
     let t = dia.qualify("damao-test", "demo_orders");
     // compileAdv 对空树返回空串，前端会直接不加 WHERE
