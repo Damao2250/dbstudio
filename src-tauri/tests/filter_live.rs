@@ -25,7 +25,6 @@ fn cfg() -> ConnConfig {
     }
 }
 
-
 /// 这些测试依赖一张固定的演示表；CI 的 MySQL 是全新实例，
 /// 不能假设本地开发库里的 demo_orders 已经存在。
 async fn ensure_demo_orders(conn: &std::sync::Arc<dyn dbstudio_lib::driver::Connection>) {
