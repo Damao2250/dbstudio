@@ -4,15 +4,11 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey.svg)](#)
 
-对标 Navicat 17 的**开源跨平台**数据库 GUI 客户端。技术栈：**Tauri 2 + Rust + React 19 + TypeScript**。
+**开源跨平台**数据库 GUI 客户端。技术栈：**Tauri 2 + Rust + React 19 + TypeScript**。
 
 当前版本 **v0.3.0**，约 **9.2 万行**代码（含测试），**1757 个前端测试 + 484 个 Rust 单元测试 + 118 个集成测试**全绿。
 
-> **作者：Damao** · 邮箱：damao2250@gmail.com · GitHub：[@Damao2250](https://github.com/Damao2250) · 开源协议：MIT · 欢迎 PR，见 [CONTRIBUTING.md](CONTRIBUTING.md)。
-
-> **商标声明**：本项目与 PremiumSoft CyberTech Ltd. 无任何关联，未获得其授权或背书。
-> "Navicat" 是 PremiumSoft 的注册商标。文中提及仅用于说明功能范围（nominative fair use），
-> 本项目不包含、不复制、不反编译 Navicat 的任何代码、图标、位图或文案资源。
+> 开源协议：MIT · 欢迎 Issue / PR，见 [CONTRIBUTING.md](CONTRIBUTING.md)。
 
 ## 功能矩阵
 
@@ -22,16 +18,16 @@
 - ✅ 新建 / 编辑 / 删除 / 测试连接，连接分组与颜色字段已预留
 - ✅ 密码存**系统密钥库**（Windows Credential Manager / macOS Keychain / Linux Secret Service），元数据库只存标记
 - ✅ 连接池化会话（`session_id -> Arc<dyn Connection>`）
-- ✅ **SSL 五档模式**（对齐 PostgreSQL `sslmode` / Navicat）：`disable` / `prefer` / `require` / `verify-ca` / `verify-full`，支持自定义 CA 与双向 TLS 客户端证书，全走 rustls（不依赖系统 OpenSSL）
+- ✅ **SSL 五档模式**（对齐 PostgreSQL `sslmode`）：`disable` / `prefer` / `require` / `verify-ca` / `verify-full`，支持自定义 CA 与双向 TLS 客户端证书，全走 rustls（不依赖系统 OpenSSL）
 - ✅ 连接对话框四页签（常规 / SSL / SSH 隧道 / 高级），含字符集、连接超时、分组、颜色；支持 MySQL / MariaDB / PostgreSQL / SQLite / SQL Server / Redis / MongoDB / GaussDB / Oracle / Snowflake / 达梦 DM
 - ✅ **连接兼容性**：MySQL 5.7 用 `CHANGE COLUMN`、PostgreSQL 9.x 用 `SERIAL`，按连接保存
 - ✅ **三平台 CI**：Windows / macOS / Ubuntu 自动测试 + 原生构建
 - ✅ 对象树键盘导航（↑↓←→ / Enter / Space / Home / End），扁平化渲染 + roving focus
 - ✅ 数据网格：单元格拖选、列头拖拽换列序、多列排序（Ctrl+点击）、列宽/隐藏/顺序持久化
-- ✅ **列头筛选（对齐 Navicat 17）**：漏斗下拉 → 排序 / 筛选器（等于·包含·开头是·大于·介于·为空…）/ **去重值列表勾选**（带搜索、全选、NULL 项）/ 自定义筛选；生效条件以 chips 展示，可单条移除或全部清除
+- ✅ **列头筛选**：漏斗下拉 → 排序 / 筛选器（等于·包含·开头是·大于·介于·为空…）/ **去重值列表勾选**（带搜索、全选、NULL 项）/ 自定义筛选；生效条件以 chips 展示，可单条移除或全部清除
 - ✅ **高级筛选**：AND / OR 任意嵌套（最多 3 层），每层括号在 SQL 预览里可见，视觉层级与执行语义一致
 - ✅ 深色 / 浅色 / 跟随系统三档主题，全部走 CSS 变量，无硬编码颜色
-- ✅ **界面视觉对齐 Navicat 17**：Darcula 灰阶配色、图标在上文字在下的工具栏大按钮、圆角标签页（激活态顶部强调线）、对象树彩色类型图标、渐变表头 + 列类型名、独立行号列、分段状态栏
+- ✅ **界面视觉**：Darcula 灰阶配色、图标在上文字在下的工具栏大按钮、圆角标签页（激活态顶部强调线）、对象树彩色类型图标、渐变表头 + 列类型名、独立行号列、分段状态栏
 - ✅ CodeMirror 用自研 Darcula / Light 主题，不再是 One Dark（避免和整体配色割裂）
 - ✅ 编辑连接时密码留空 = 保留原密码
 
@@ -109,7 +105,7 @@
 - ✅ **同连接标签聚合**：新标签插在同连接最后一个标签后面，切库不用在标签栏里来回找
 - ✅ **标签拖出成新窗口**：把查询标签拖到标签栏外即开新窗口，SQL 一起带过去
 - ✅ **连接 URI 共享**：`dbstudio://connect?kind=mysql&host=…`，文件菜单可复制 / 从剪贴板导入，**永不包含密码**
-- ✅ **对话框分组框**：连接对话框按「常规 / 服务器 / 显示」分组（Navicat Group Box 风格）
+- ✅ **对话框分组框**：连接对话框按「常规 / 服务器 / 显示」分组
 - ✅ **记住上次选项**：导出格式、备份选项等跨会话记忆，路径与密码不记
 - ✅ **对象树显示存储引擎**：MySQL `InnoDB` / PG `heap` / SQLite `sqlite`，注释进悬停提示
 
@@ -236,7 +232,7 @@
 - ✅ 连接对话框「高级」页可配代理，走**本地端口转发**（`127.0.0.1:<临时端口>` → 代理 → 目标库），驱动层零改动
 - ✅ SOCKS5（RFC 1928，含用户名密码 RFC 1929）/ HTTP CONNECT（RFC 7231，含 Basic 认证）
 - ✅ 代理密码同样进系统密钥库；与 SSH 隧道互斥（同时启用直接报错，不给"看起来连上了"的假象）
-- ⚠️ **有意不实现 Navicat 的 PHP 脚本隧道**：那等于在 Web 服务器上开一个执行任意 SQL 的公开接口，脚本地址泄露即整库沦陷。标准代理能穿过只放行 HTTP 出口的网络，且不需要在服务器上部署任何东西
+- ⚠️ **有意不实现 PHP 脚本隧道**：那等于在 Web 服务器上开一个执行任意 SQL 的公开接口，脚本地址泄露即整库沦陷。标准代理能穿过只放行 HTTP 出口的网络，且不需要在服务器上部署任何东西
 
 ### 命令列界面（CLI）
 - ✅ **同一个可执行文件**：`main.rs` 先判断是不是 CLI 调用，是就直接跑完退出，不启动窗口
@@ -267,7 +263,7 @@ dbstudio list-tables --conn 演示SQLite --db main
 - ✅ **查询历史**：落 SQLite，可搜索、点击回填到新标签页
 - ✅ 统一错误提示与状态栏
 
-## UI（对标 Navicat 17）
+## UI
 
 | 元素 | 实现 |
 |---|---|
@@ -385,8 +381,8 @@ npm run check   # tsc + eslint + vitest 一条命令跑完
 | [SECURITY.md](SECURITY.md) | 漏洞报告流程与安全边界说明 |
 | [CHANGELOG.md](CHANGELOG.md) | 版本更新日志 |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | 路线图 |
-| [docs/NAVICAT-GAP.md](docs/NAVICAT-GAP.md) | 与 Navicat 17 的功能差距清单 |
-| [docs/NAVICAT-17-CHECKLIST.md](docs/NAVICAT-17-CHECKLIST.md) | 基于官方 371 页手册的 24 章逐项对标清单 |
+| [docs/FEATURE-GAP.md](docs/FEATURE-GAP.md) | 功能差距清单 |
+| [docs/FEATURE-CHECKLIST.md](docs/FEATURE-CHECKLIST.md) | 24 章逐项功能对标清单 |
 
 ## 开发
 
@@ -434,14 +430,9 @@ DBSTUDIO_REQUIRE_LIVE=1 cargo test --manifest-path src-tauri/Cargo.toml --tests
 真实库测试默认在服务不可达时跳过；CI / 本地可用 `DBSTUDIO_REQUIRE_LIVE=1` 强制失败。
 完整审计记录见 [docs/FULL-REVIEW.md](docs/FULL-REVIEW.md)。
 
-## 作者
+## 贡献
 
-**Damao** —— 项目发起人与主要维护者。
-
-- 邮箱：damao2250@gmail.com
-- GitHub：[@Damao2250](https://github.com/Damao2250)
-- 问题反馈 / 功能建议：提 Issue
-- 代码贡献：见 [CONTRIBUTING.md](CONTRIBUTING.md)
+欢迎提交 Issue / PR。贡献指南见 [CONTRIBUTING.md](CONTRIBUTING.md)。
 
 ## 路线图
 
