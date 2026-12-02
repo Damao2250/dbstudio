@@ -36,6 +36,11 @@ fn input() -> ConnectionInput {
 
 #[tokio::test]
 async fn run_backup_task_writes_file() {
+    if dbstudio_lib::crypto::seal("probe-schedule", "x").is_err() {
+        eprintln!("跳过：系统密钥库不可用");
+        return;
+    }
+    dbstudio_lib::crypto::forget("probe-schedule");
     let cfg = ConnConfig {
         kind: DbKind::Mysql,
         host: "127.0.0.1".into(),
@@ -130,6 +135,11 @@ async fn run_backup_task_writes_file() {
 
 #[tokio::test]
 async fn run_query_task_reports_rows() {
+    if dbstudio_lib::crypto::seal("probe-schedule-2", "x").is_err() {
+        eprintln!("跳过：系统密钥库不可用");
+        return;
+    }
+    dbstudio_lib::crypto::forget("probe-schedule-2");
     let cfg = ConnConfig {
         kind: DbKind::Mysql,
         host: "127.0.0.1".into(),
