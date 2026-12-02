@@ -285,6 +285,7 @@ describe('工具 → 选项', () => {
     const nav = Array.from(container.querySelectorAll('.options-nav-item'));
     expect(nav.map((n) => n.textContent)).toEqual([
       '常规',
+      '对象树',
       '编辑器',
       '数据网格',
       '外观',
@@ -297,7 +298,7 @@ describe('工具 → 选项', () => {
       '文件位置',
     ]);
 
-    fireEvent.click(nav[2]);
+    fireEvent.click(nav[3]);
     expect(container.querySelector('.options-pane')?.textContent).toContain('行高');
     expect(container.querySelector('.options-pane')?.textContent).not.toContain('默认每页行数');
   });

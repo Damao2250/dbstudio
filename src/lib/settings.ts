@@ -1,3 +1,5 @@
+import { OBJECT_KINDS } from './objectGroups';
+
 /**
  * 用户可配置项（对齐 Navicat 17「工具 → 选项」）。
  *
@@ -40,6 +42,11 @@ export interface Settings {
   environment: 'none' | 'development' | 'staging' | 'production';
   /** 输出调试日志 */
   debugLog: boolean;
+  /**
+   * 对象树默认显示的对象类型（空数组 = 全部）。
+   * 默认只显示表，避免一连接就刷出几百个视图 / 存储过程。
+   */
+  objectFilter: string[];
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -59,6 +66,7 @@ export const DEFAULT_SETTINGS: Settings = {
   defaultConnectTimeout: 10,
   environment: 'none',
   debugLog: false,
+  objectFilter: ['table'],
 };
 
 /** 数值型设置的合法区间，UI 的 input 和 normalize 共用一份 */
@@ -115,6 +123,9 @@ export function normalizeSettings(raw: unknown): Settings {
         ? r.environment
         : 'none',
     debugLog: bool(r.debugLog, DEFAULT_SETTINGS.debugLog),
+    objectFilter: Array.isArray(r.objectFilter)
+      ? r.objectFilter.filter((k): k is string => typeof k === 'string' && OBJECT_KINDS.includes(k))
+      : [...DEFAULT_SETTINGS.objectFilter],
   };
 }
 

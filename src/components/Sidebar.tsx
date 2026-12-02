@@ -7,6 +7,7 @@ import { HistoryPanel } from './HistoryPanel';
 import { Icon } from './Icon';
 import { FavoritesPane } from './FavoritesPane';
 import { buildTree, firstChildIndex, parentIndex } from '../lib/tree';
+import { OBJECT_GROUPS as GROUPS } from '../lib/objectGroups';
 import type { TreeNode } from '../lib/tree';
 import { confirmDialog, toast } from '../lib/ui';
 import { copyText } from '../lib/clipboard';
@@ -21,22 +22,6 @@ interface Menu {
   kind: string;
 }
 
-/** 对象树分组：顺序即展示顺序 */
-const GROUPS: { kind: string; label: string; icon: string }[] = [
-  { kind: 'table', label: '表', icon: 'table' },
-  { kind: 'view', label: '视图', icon: 'eye' },
-  { kind: 'function', label: '函数', icon: 'function' },
-  { kind: 'procedure', label: '存储过程', icon: 'procedure' },
-  { kind: 'trigger', label: '触发器', icon: 'trigger' },
-  { kind: 'event', label: '事件', icon: 'event' },
-  { kind: 'sequence', label: '序列', icon: 'key' },
-  { kind: 'package', label: '包', icon: 'procedure' },
-  { kind: 'type', label: '类型', icon: 'design' },
-  { kind: 'tablespace', label: '表空间', icon: 'database' },
-  { kind: 'extension', label: '扩展', icon: 'grid' },
-  { kind: 'recyclebin', label: '回收站', icon: 'trash' },
-  { kind: 'index', label: '索引', icon: 'grid' },
-];
 
 const BADGE: Record<DbKind, { text: string; cls: string }> = {
   mysql: { text: 'My', cls: 'mysql' },
@@ -60,6 +45,8 @@ function DbBadge({ kind }: { kind: DbKind }) {
 export function Sidebar({ width }: { width: number }) {
   const connections = useApp((s) => s.connections);
   const session = useApp((s) => s.session);
+  /** Redis 的对象树只有「库」，没有表 / 视图 / 函数这些分组 */
+  const isRedis = session?.kind === 'redis';
   const sessions = useApp((s) => s.sessions);
   const activeConnId = useApp((s) => s.activeConnId);
   const connectingIds = useApp((s) => s.connectingIds);
@@ -82,6 +69,7 @@ export function Sidebar({ width }: { width: number }) {
   const openDdlTab = useApp((s) => s.openDdlTab);
   const openObjectDdlTab = useApp((s) => s.openObjectDdlTab);
   const openErTab = useApp((s) => s.openErTab);
+  const openRedisTab = useApp((s) => s.openRedisTab);
   const loadDatabases = useApp((s) => s.loadDatabases);
   const refreshTables = useApp((s) => s.refreshTables);
   const newConnectionOpen = useApp((s) => s.newConnectionOpen);
@@ -113,8 +101,10 @@ export function Sidebar({ width }: { width: number }) {
   const [navTab, setNavTab] = useState<'connections' | 'favorites'>('connections');
   const [connFilter, setConnFilter] = useState('');
   const [filter, setFilter] = useState('');
-  /** 对象树类型筛选：只显示选中的分组（空 = 全部） */
-  const [kindFilter, setKindFilter] = useState<string[]>([]);
+  /** 对象树类型筛选：只显示选中的分组（空 = 全部）。默认值来自「选项 → 对象树」 */
+  const defaultObjectFilter = useApp((s) => s.settings.objectFilter);
+  const defaultObjectFilterKey = defaultObjectFilter.join(',');
+  const [kindFilter, setKindFilter] = useState<string[]>(defaultObjectFilter);
   const [closedGroups, setClosedGroups] = useState<string[]>([]);
   const [closedConnGroups, setClosedConnGroups] = useState<string[]>([]);
   /** 键盘导航焦点（扁平树下标） */
@@ -129,6 +119,11 @@ export function Sidebar({ width }: { width: number }) {
    *
    * 所以单击的展开动作延后到双击判定窗口之后再执行，dblclick 时取消。
    */
+  // 选项里改了默认类型筛选，立即按新配置走
+  useEffect(() => {
+    setKindFilter(defaultObjectFilterKey ? defaultObjectFilterKey.split(',') : []);
+  }, [defaultObjectFilterKey]);
+
   const clickTimer = useRef<number | null>(null);
   const cancelPendingClick = () => {
     if (clickTimer.current !== null) {
@@ -261,6 +256,11 @@ export function Sidebar({ width }: { width: number }) {
   /** 展开 / 折叠任意节点 */
   const activateNode = (node: TreeNode, expand: boolean) => {
     if (node.type === 'db') {
+      // Redis 的「库」不是模式容器，展开没有意义：直接开键浏览器
+      if (isRedis) {
+        openRedisTab(node.db);
+        return;
+      }
       if (expand !== expandedDbs.includes(node.db)) void toggleDb(node.db);
     } else if (node.type === 'group') {
       const gKey = `${node.db}:${node.kind}`;
@@ -285,7 +285,12 @@ export function Sidebar({ width }: { width: number }) {
           expandedTables,
           filter,
         },
-        kindFilter.length ? GROUPS.filter((g) => kindFilter.includes(g.kind)) : GROUPS,
+        // Redis 没有表 / 视图 / 函数这些分组，键列表在 Redis 工作台里浏览
+        isRedis
+          ? []
+          : kindFilter.length
+            ? GROUPS.filter((g) => kindFilter.includes(g.kind))
+            : GROUPS,
       ),
     [
       databases,
@@ -296,6 +301,7 @@ export function Sidebar({ width }: { width: number }) {
       expandedTables,
       filter,
       kindFilter,
+      isRedis,
     ],
   );
 
@@ -535,33 +541,35 @@ export function Sidebar({ width }: { width: number }) {
           </div>
           <div className="tree-filter">
             <input
-              placeholder="过滤数据库 / 表…"
+              placeholder={isRedis ? '过滤数据库…' : '过滤数据库 / 表…'}
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
             />
-            <div className="tree-kind-chips" role="group" aria-label="对象类型筛选">
-              <button
-                className={kindFilter.length === 0 ? 'active' : ''}
-                onClick={() => setKindFilter([])}
-              >
-                全部
-              </button>
-              {GROUPS.map((g) => (
+            {!isRedis && (
+              <div className="tree-kind-chips" role="group" aria-label="对象类型筛选">
                 <button
-                  key={g.kind}
-                  className={kindFilter.includes(g.kind) ? 'active' : ''}
-                  onClick={() =>
-                    setKindFilter((prev) =>
-                      prev.includes(g.kind)
-                        ? prev.filter((x) => x !== g.kind)
-                        : [...prev, g.kind],
-                    )
-                  }
+                  className={kindFilter.length === 0 ? 'active' : ''}
+                  onClick={() => setKindFilter([])}
                 >
-                  {g.label}
+                  全部
                 </button>
-              ))}
-            </div>
+                {GROUPS.map((g) => (
+                  <button
+                    key={g.kind}
+                    className={kindFilter.includes(g.kind) ? 'active' : ''}
+                    onClick={() =>
+                      setKindFilter((prev) =>
+                        prev.includes(g.kind)
+                          ? prev.filter((x) => x !== g.kind)
+                          : [...prev, g.kind],
+                      )
+                    }
+                  >
+                    {g.label}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
           <div
             className="tree"
@@ -642,6 +650,37 @@ export function Sidebar({ width }: { width: number }) {
               const indent = { paddingLeft: 6 + node.depth * 12 };
 
               if (node.type === 'db') {
+                if (isRedis) {
+                  return (
+                    <div
+                      key={node.key}
+                      data-tn={i}
+                      tabIndex={-1}
+                      className={cls}
+                      style={indent}
+                      onClick={() => {
+                        setFocusIdx(i);
+                        openRedisTab(node.db);
+                      }}
+                      onContextMenu={(e) => {
+                        e.preventDefault();
+                        setMenu({
+                          x: e.clientX,
+                          y: e.clientY,
+                          db: node.db,
+                          table: '',
+                          kind: 'database',
+                        });
+                      }}
+                      title="打开 Redis 工作台（键列表 + 键内容）"
+                    >
+                      <span className="ico ico-db">
+                        <Icon name="database" size={13} />
+                      </span>
+                      <span className="label">db{node.db}</span>
+                    </div>
+                  );
+                }
                 return (
                   <div
                     key={node.key}
@@ -923,6 +962,48 @@ export function Sidebar({ width }: { width: number }) {
           />
           <div className="ctx-menu" style={{ left: menu.x, top: menu.y }}>
             {menu.kind === 'database' ? (
+              isRedis ? (
+                <>
+                  <div
+                    onClick={() => {
+                      openRedisTab(menu.db);
+                      setMenu(null);
+                    }}
+                  >
+                    打开 Redis 工作台
+                  </div>
+                  <div
+                    onClick={() => {
+                      void loadDatabases();
+                      setMenu(null);
+                    }}
+                  >
+                    刷新库列表
+                  </div>
+                  <div className="sep" />
+                  <div
+                    onClick={() => {
+                      void addFavorite({
+                        name: `db${menu.db}`,
+                        kind: 'database',
+                        connId: activeConnId ?? '',
+                        db: menu.db,
+                      });
+                      setMenu(null);
+                    }}
+                  >
+                    加入收藏夹
+                  </div>
+                  <div
+                    onClick={() => {
+                      void copyText(menu.db);
+                      setMenu(null);
+                    }}
+                  >
+                    复制库号
+                  </div>
+                </>
+              ) : (
               <>
                 <div
                   onClick={() => {
@@ -979,6 +1060,7 @@ export function Sidebar({ width }: { width: number }) {
                   复制库名
                 </div>
               </>
+              )
             ) : menu.kind !== 'table' && menu.kind !== 'view' ? (
               <>
                 <div

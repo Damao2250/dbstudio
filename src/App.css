@@ -855,7 +855,7 @@ kbd {
   justify-content: space-between;
   align-self: stretch;
   flex: 0 0 auto;
-  padding: 2px 6px 0;
+  padding: 3px 6px;
   border-right: 1px solid var(--border-soft);
 }
 .tb-group:last-child {
@@ -867,16 +867,6 @@ kbd {
   gap: 2px;
   flex: 1 1 auto;
   min-height: 0;
-}
-.tb-group-title {
-  flex: 0 0 auto;
-  text-align: center;
-  font-size: 10px;
-  line-height: 1;
-  letter-spacing: 0.4px;
-  color: var(--text-faint);
-  padding: 2px 0 4px;
-  user-select: none;
 }
 /* 没有组名的分组（筛选条等）垂直居中 */
 .tb-group.tb-group-plain {
@@ -4712,17 +4702,6 @@ button.danger:hover:not(:disabled) {
   font-size: calc(11.5px * var(--grid-zoom, 1));
 }
 
-/* 菜单栏 Alt 助记符：文件(F) */
-.menubar .menu-item .mnemonic {
-  font-size: 10px;
-  color: var(--text-faint);
-  margin-left: 1px;
-}
-.menubar .menu-item.open .mnemonic,
-.menubar .menu-item:hover .mnemonic {
-  color: var(--text-dim);
-}
-
 /* ---------------------------------------------------------------- 快捷键面板 */
 
 .modal.shortcuts-modal {
@@ -7472,7 +7451,7 @@ textarea.fv-editor {
 
 /* ---- 界面密度：紧凑模式压缩工具栏 / 标签栏 / 菜单行 ---- */
 :root[data-density='compact'] {
-  --h-toolbar: 60px;
+  --h-toolbar: 48px;
   --h-tabbar: 26px;
 }
 :root[data-density='compact'] .toolbar > button,

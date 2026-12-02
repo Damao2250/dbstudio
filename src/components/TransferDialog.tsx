@@ -8,15 +8,24 @@ import type {
   CellValue,
   ColumnMap,
   ColumnMeta,
+  SessionInfo,
   TableInfo,
   TransferMode,
 } from '../lib/types';
 
-/** 打开（或复用）某个连接的会话，返回 session_id */
-async function ensureSession(connId: string, current: string | null): Promise<string> {
-  if (current === connId) return connId;
+/**
+ * 打开（或复用）某个连接的会话。
+ *
+ * 只有「store 里没有这个会话」时才真正 open，并告诉调用方是不是新建的：
+ * 对话框关闭时只能关掉自己新建的会话，否则会把用户主界面正在用的连接关掉。
+ */
+async function ensureSession(
+  connId: string,
+  sessions: Record<string, SessionInfo>,
+): Promise<{ sid: string; opened: boolean }> {
+  if (sessions[connId]) return { sid: connId, opened: false };
   await api.sessionOpen(connId);
-  return connId;
+  return { sid: connId, opened: true };
 }
 
 export function TransferDialog({
@@ -28,6 +37,7 @@ export function TransferDialog({
 }) {
   const connections = useApp((s) => s.connections);
   const session = useApp((s) => s.session);
+  const sessions = useApp((s) => s.sessions);
 
   const [srcConn, setSrcConn] = useState(session?.session_id ?? connections[0]?.id ?? '');
   const [srcDbs, setSrcDbs] = useState<string[]>([]);
@@ -69,8 +79,8 @@ export function TransferDialog({
     if (!srcConn) return;
     void (async () => {
       try {
-        const sid = await ensureSession(srcConn, session?.session_id ?? null);
-        openedRef.current.add(sid);
+        const { sid, opened } = await ensureSession(srcConn, sessions);
+        if (opened) openedRef.current.add(sid);
         setSrcDbs(await api.metaDatabases(sid));
       } catch (e) {
         log(`加载源库失败：${String(e)}`);
@@ -93,8 +103,8 @@ export function TransferDialog({
     if (!tgtConn) return;
     void (async () => {
       try {
-        const sid = await ensureSession(tgtConn, session?.session_id ?? null);
-        openedRef.current.add(sid);
+        const { sid, opened } = await ensureSession(tgtConn, sessions);
+        if (opened) openedRef.current.add(sid);
         setTgtDbs(await api.metaDatabases(sid));
       } catch (e) {
         log(`加载目标库失败：${String(e)}`);

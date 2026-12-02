@@ -1,6 +1,7 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
-import { render, cleanup, fireEvent, waitFor } from '@testing-library/react';
+import { render, cleanup, fireEvent, waitFor, act } from '@testing-library/react';
 import { createElement } from 'react';
+import { DEFAULT_SETTINGS } from '../lib/settings';
 
 /**
  * Sidebar：连接列表 + 对象树。
@@ -77,6 +78,8 @@ const SESSION = {
 
 function seed(over: Record<string, unknown> = {}) {
   useApp.setState({
+    // 这些用例验证树本身，默认筛选放开成「全部」
+    settings: { ...DEFAULT_SETTINGS, objectFilter: [] },
     connections: [CONN()],
     sessions: { c1: SESSION },
     activeConnId: 'c1',
@@ -246,6 +249,25 @@ describe('连接列表', () => {
 });
 
 describe('对象树', () => {
+  it('默认只显示表（选项里的默认筛选）', () => {
+    seed({ settings: { ...DEFAULT_SETTINGS, objectFilter: ['table'] } });
+    render(createElement(Sidebar, { width: 252 }));
+    expect(findRow('表')).toBeTruthy();
+    expect(findRow('视图')).toBeUndefined();
+    expect(findRow('函数')).toBeUndefined();
+    expect(findLabel('orders')).toBeTruthy();
+    expect(findLabel('v_orders')).toBeUndefined();
+  });
+
+  it('选项里改成全部后立即显示所有分组', async () => {
+    seed({ settings: { ...DEFAULT_SETTINGS, objectFilter: ['table'] } });
+    render(createElement(Sidebar, { width: 252 }));
+    expect(findRow('视图')).toBeUndefined();
+    act(() => useApp.getState().setSettings({ objectFilter: [] }));
+    await waitFor(() => expect(findRow('视图')).toBeTruthy());
+    expect(findRow('函数')).toBeTruthy();
+  });
+
   it('展开的库显示分组', () => {
     render(createElement(Sidebar, { width: 252 }));
     expect(findRow('表')).toBeTruthy();

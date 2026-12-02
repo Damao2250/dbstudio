@@ -36,7 +36,7 @@ import type {
   TableInfo,
 } from '../lib/types';
 
-export type TabKind = 'query' | 'data' | 'ddl' | 'er' | 'plan';
+export type TabKind = 'query' | 'data' | 'ddl' | 'er' | 'plan' | 'redis';
 
 export interface ResultSet {
   stmtIndex: number;
@@ -293,6 +293,8 @@ interface AppStore {
 
   // 连接
   loadConnections: () => Promise<void>;
+  /** 页面重载后把后端还活着的会话认领回来（避免「界面未连接、点连接又报已存在」） */
+  adoptSessions: () => Promise<void>;
   connect: (id: string) => Promise<void>;
   /** 断开某个连接；不传则断开当前活动连接 */
   disconnect: (id?: string) => Promise<void>;
@@ -315,6 +317,8 @@ interface AppStore {
   openDdlTab: (db: string, table: string) => Promise<void>;
   openObjectDdlTab: (db: string, name: string, kind: string) => Promise<void>;
   openErTab: (db: string, connId?: string | null) => Promise<void>;
+  /** Redis 工作台：键列表 + 键详情。同一连接同一库只开一个，key 为选中项 */
+  openRedisTab: (db: string, key?: string) => void;
   openPlanTab: (sql: string, analyze?: boolean, connId?: string | null) => Promise<void>;
   closeTab: (id: string) => void;
   closeOtherTabs: (id: string) => void;
@@ -662,6 +666,43 @@ export const useApp = create<AppStore>((set, get) => ({
       set({ connections: Array.isArray(list) ? list : [] });
     } catch (e) {
       set({ error: errStr(e) });
+    }
+  },
+
+  adoptSessions: async () => {
+    try {
+      const ids = await api.sessionList();
+      if (!Array.isArray(ids) || ids.length === 0) return;
+      const found: Record<string, SessionInfo> = {};
+      for (const id of ids) {
+        if (get().sessions[id]) continue;
+        try {
+          // session_open 现在是幂等的：已存在就返回现有会话
+          found[id] = await api.sessionOpen(id);
+        } catch {
+          /* 单个会话认领失败不影响其他 */
+        }
+      }
+      const entries = Object.entries(found);
+      if (entries.length === 0) return;
+      set((s0) => {
+        const sessions = { ...s0.sessions, ...found };
+        const activeConnId =
+          s0.activeConnId && sessions[s0.activeConnId]
+            ? s0.activeConnId
+            : (entries[0][0] ?? s0.activeConnId);
+        const tree = activeConnId ? (s0.treeByConn[activeConnId] ?? EMPTY_TREE) : EMPTY_TREE;
+        return {
+          sessions,
+          activeConnId,
+          session: activeConnId ? (sessions[activeConnId] ?? null) : null,
+          ...tree,
+          status: `已连接 ${sessions[activeConnId]?.version ?? ''}`.trim(),
+        };
+      });
+      await get().loadDatabases();
+    } catch {
+      /* 认领失败就当没连过，用户手动连即可 */
     }
   },
 
@@ -1074,6 +1115,34 @@ export const useApp = create<AppStore>((set, get) => ({
     } catch (e) {
       get().patchTab(tab.id, { error: errStr(e), status: '加载失败' });
     }
+  },
+
+  openRedisTab: (db, key) => {
+    if (!get().session) return;
+    const existing = get().tabs.find(
+      (t) => t.kind === 'redis' && t.db === db && t.connId === get().activeConnId,
+    );
+    if (existing) {
+      if (key && existing.table !== key) get().patchTab(existing.id, { table: key });
+      get().setActiveTab(existing.id);
+      return;
+    }
+    const tab: Tab = {
+      id: newId(),
+      kind: 'redis',
+      title: `Redis · ${db}`,
+      sql: '',
+      resultSets: [],
+      activeSet: 0,
+      db,
+      table: key,
+      connId: get().activeConnId ?? undefined,
+      running: false,
+      queryId: null,
+      status: '',
+      error: null,
+    };
+    set({ tabs: insertGrouped(get().tabs, tab), activeTabId: tab.id });
   },
 
   openPlanTab: async (sql, analyze = false, connId) => {

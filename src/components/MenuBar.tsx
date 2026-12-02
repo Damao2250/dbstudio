@@ -49,8 +49,6 @@ function menuIcon(label: string): string | null {
 
 interface Menu {
   title: string;
-  /** Alt 快捷键字母 */
-  mnemonic?: string;
   items: (Item | 'sep')[];
 }
 
@@ -126,7 +124,6 @@ export function MenuBar() {
   const menus: Menu[] = [
     {
       title: '文件',
-      mnemonic: 'f',
       items: [
         {
           label: '新建连接…',
@@ -229,7 +226,6 @@ export function MenuBar() {
     },
     {
       title: '查看',
-      mnemonic: 'v',
       items: [
         {
           label: '刷新对象树',
@@ -278,7 +274,6 @@ export function MenuBar() {
     },
     {
       title: '工具',
-      mnemonic: 't',
       items: [
         {
           label: '在数据库中查找…',
@@ -452,7 +447,6 @@ export function MenuBar() {
     },
     {
       title: '帮助',
-      mnemonic: 'h',
       items: [
         {
           label: '键盘快捷键',
@@ -472,27 +466,17 @@ export function MenuBar() {
     },
   ];
 
-  // Alt+字母 打开菜单（松开 Alt 时若菜单已开则聚焦第一项）
+  // Esc 关闭菜单
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      // Esc 关闭菜单必须在 altKey 判断之前，
-      // 否则「不带 Alt 的 Esc」永远走不到这里，菜单关不掉
       if (e.key === 'Escape' && open !== null) {
         e.preventDefault();
         setOpen(null);
-        return;
-      }
-      if (!e.altKey || e.ctrlKey || e.metaKey) return;
-      const k = e.key.toLowerCase();
-      const idx = menus.findIndex((m) => m.mnemonic === k);
-      if (idx >= 0) {
-        e.preventDefault();
-        setOpen(idx);
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [open, menus.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [open]);
 
 
   return (
@@ -508,9 +492,8 @@ export function MenuBar() {
           onMouseEnter={() => open !== null && setOpen(i)}
         >
           {m.title}
-          {m.mnemonic && <span className="mnemonic">({m.mnemonic.toUpperCase()})</span>}
           {open === i && (
-            <div className="menu-drop" style={{ left: 4 + i * 44 }}>
+            <div className="menu-drop">
               {m.items.map((it, k) =>
                 it === 'sep' ? (
                   <div key={k} className="menu-sep" />

@@ -448,3 +448,36 @@ describe('多连接下标签不串', () => {
     expect(tabs.map((t) => t.sql).sort()).toEqual(['SELECT 1', 'SELECT 2']);
   });
 });
+
+describe('页面重载后认领会话', () => {
+  it('sessionList 返回的会话会被认领并成为活动连接', async () => {
+    impls.sessionList = async () => ['c1'];
+    await useApp.getState().adoptSessions();
+    const st = useApp.getState();
+    expect(st.sessions.c1.session_id).toBe('s1');
+    expect(st.activeConnId).toBe('c1');
+    expect(st.session?.session_id).toBe('s1');
+    expect(st.databases).toEqual(['shop', 'other']);
+  });
+
+  it('没有活会话时什么都不做', async () => {
+    impls.sessionList = async () => [];
+    await useApp.getState().adoptSessions();
+    expect(useApp.getState().sessions).toEqual({});
+    expect(useApp.getState().activeConnId).toBeNull();
+  });
+
+  it('后端返回非数组时忽略，不抛错', async () => {
+    impls.sessionList = async () => null;
+    await useApp.getState().adoptSessions();
+    expect(useApp.getState().sessions).toEqual({});
+  });
+
+  it('已经在本地的会话不重复 open', async () => {
+    await useApp.getState().connect('c1');
+    calls.length = 0;
+    impls.sessionList = async () => ['c1'];
+    await useApp.getState().adoptSessions();
+    expect(calls.filter((c) => c.name === 'sessionOpen')).toHaveLength(0);
+  });
+});

@@ -237,6 +237,38 @@ export interface PubSubEvent {
   message?: string;
 }
 
+/** Redis 键类型 */
+export type RedisKind = 'string' | 'hash' | 'list' | 'set' | 'zset' | 'stream' | 'unknown';
+
+/** SCAN 返回的一个键 */
+export interface RedisKeyMeta {
+  name: string;
+  kind: RedisKind;
+}
+
+export interface RedisScanPage {
+  /** "0" 表示扫完了 */
+  cursor: string;
+  keys: RedisKeyMeta[];
+  /** 当前库的键总数（DBSIZE），只在第一页返回 */
+  total: number;
+}
+
+/** 单个 key 的完整内容 */
+export interface RedisKeyDetail {
+  key: string;
+  kind: RedisKind;
+  /** 剩余存活秒数：-1 永久，-2 不存在 */
+  ttl: number;
+  encoding: string;
+  /** 元素个数（string 为字节长度） */
+  size: number;
+  /** 统一成 [field, value]：string→[value, 内容]，hash→[field, value]，
+   *  list→[下标, 值]，set→[member, ""]，zset→[member, score]，stream→[id, "f=v"] */
+  entries: [string, string][];
+  truncated: boolean;
+}
+
 export interface CommandEntry {
   id: number;
   connection_id: string;

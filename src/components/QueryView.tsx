@@ -137,7 +137,6 @@ export function QueryView({ tab }: { tab: Tab }) {
               <Icon name="stop" size={16} /><span className="tb-label">取消</span>
             </button>
           </div>
-          <div className="tb-group-title">执行</div>
         </div>
 
         <div className="tb-group">
@@ -167,7 +166,6 @@ export function QueryView({ tab }: { tab: Tab }) {
               <Icon name="chart" size={16} /><span className="tb-label">图表</span>
             </button>
           </div>
-          <div className="tb-group-title">结果</div>
         </div>
 
         <div className="tb-group">
@@ -193,7 +191,6 @@ export function QueryView({ tab }: { tab: Tab }) {
               <Icon name="sparkles" size={16} /><span className="tb-label">AI</span>
             </button>
           </div>
-          <div className="tb-group-title">编辑</div>
         </div>
 
         {kind === 'redis' && (
@@ -216,7 +213,6 @@ export function QueryView({ tab }: { tab: Tab }) {
                 ))}
               </select>
             </div>
-            <div className="tb-group-title">Redis</div>
           </div>
         )}
 

@@ -22,6 +22,7 @@ import { DataView } from './components/DataView';
 import { DdlView } from './components/DdlView';
 import { ErView } from './components/ErView';
 import { PlanView } from './components/PlanView';
+import { RedisBrowser } from './components/RedisBrowser';
 import { Splitter } from './components/Splitter';
 import { DialogHost } from './components/DialogHost';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -236,6 +237,9 @@ export default function App() {
 
   useEffect(() => {
     void loadConnections();
+    // 页面重载（dev HMR / 手动刷新）后 store 会清空，但后端进程还握着会话：
+    // 这里把它们认领回来，否则界面显示未连接、点连接又报「该会话已存在」。
+    void useApp.getState().adoptSessions();
     void getVersion()
       .then(setVersion)
       .catch(() => {});
@@ -432,6 +436,8 @@ export default function App() {
             <span className="logo">◈</span> DB Studio
             {version && <span className="ver">{version}</span>}
           </div>
+          {/* 菜单栏并入标题栏，省掉一整行高度 */}
+          <MenuBar />
           <div className="titlebar-center">
             <Breadcrumb />
           </div>
@@ -448,7 +454,6 @@ export default function App() {
         </header>
       )}
 
-      {!focusMode && <MenuBar />}
       {!focusMode && <GlobalToolbar />}
 
       <div className="body">
@@ -498,6 +503,7 @@ export default function App() {
             {tab?.kind === 'ddl' && <DdlView tab={tab} />}
             {tab?.kind === 'er' && <ErView tab={tab} />}
             {tab?.kind === 'plan' && <PlanView tab={tab} />}
+            {tab?.kind === 'redis' && <RedisBrowser key={tab.id} tab={tab} />}
           </ErrorBoundary>
         </main>
 

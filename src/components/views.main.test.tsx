@@ -601,16 +601,12 @@ describe('MenuBar', () => {
     expect(useUi.getState().aboutOpen).toBe(true);
   });
 
-  it('Alt+F 打开文件菜单', () => {
+  it('Alt+字母 不再打开菜单（该功能已移除）', () => {
     const { container } = render(createElement(MenuBar));
     fireEvent.keyDown(window, { key: 'f', altKey: true });
-    expect(container.querySelector('.menu-drop')).toBeTruthy();
-  });
-
-  it('Alt+V 打开查看菜单', () => {
-    const { container } = render(createElement(MenuBar));
     fireEvent.keyDown(window, { key: 'v', altKey: true });
-    expect(container.querySelectorAll('.menu-item')[1].className).toContain('open');
+    expect(container.querySelector('.menu-drop')).toBeNull();
+    expect(container.querySelectorAll('.menu-item.open')).toHaveLength(0);
   });
 
   it('Esc 关闭菜单', () => {

@@ -5,6 +5,7 @@ import { toast } from '../lib/ui';
 import { useDialogKeys } from '../lib/useDialogKeys';
 import { Icon } from './Icon';
 import { useApp } from '../store/app';
+import { OBJECT_GROUPS } from '../lib/objectGroups';
 import {
   DEFAULT_SETTINGS,
   SETTING_LIMITS,
@@ -14,6 +15,7 @@ import {
 
 type Section =
   | 'general'
+  | 'objects'
   | 'editor'
   | 'grid'
   | 'appearance'
@@ -27,6 +29,7 @@ type Section =
 
 const SECTIONS: { id: Section; label: string; icon: string }[] = [
   { id: 'general', label: '常规', icon: 'settings' },
+  { id: 'objects', label: '对象树', icon: 'folder' },
   { id: 'editor', label: '编辑器', icon: 'terminal' },
   { id: 'grid', label: '数据网格', icon: 'grid' },
   { id: 'appearance', label: '外观', icon: 'chart' },
@@ -179,6 +182,38 @@ export function OptionsDialog({ onClose }: { onClose: () => void }) {
                   step={50}
                   onChange={(v) => patch({ pageSize: v })}
                 />
+              </>
+            )}
+
+            {section === 'objects' && (
+              <>
+                <div className="opt-group-title">默认显示的对象类型</div>
+                <div className="opt-note">
+                  连接后对象树默认只显示勾选的类型；一个都不选 = 全部。
+                </div>
+                <div className="opt-chips" role="group" aria-label="默认显示的对象类型">
+                  <button
+                    className={draft.objectFilter.length === 0 ? 'active' : ''}
+                    onClick={() => patch({ objectFilter: [] })}
+                  >
+                    全部
+                  </button>
+                  {OBJECT_GROUPS.map((g) => (
+                    <button
+                      key={g.kind}
+                      className={draft.objectFilter.includes(g.kind) ? 'active' : ''}
+                      onClick={() =>
+                        patch({
+                          objectFilter: draft.objectFilter.includes(g.kind)
+                            ? draft.objectFilter.filter((k) => k !== g.kind)
+                            : [...draft.objectFilter, g.kind],
+                        })
+                      }
+                    >
+                      {g.label}
+                    </button>
+                  ))}
+                </div>
               </>
             )}
 

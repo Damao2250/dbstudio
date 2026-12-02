@@ -12,6 +12,8 @@ import type {
   ImportSpec,
   ProcessRow,
   PubSubEvent,
+  RedisKeyDetail,
+  RedisScanPage,
   DataSyncOptions,
   PluginDef,
   PluginResult,
@@ -94,6 +96,8 @@ export const api = {
 
   sessionOpen: (connectionId: string) => invoke<SessionInfo>('session_open', { connectionId }),
   sessionClose: (sessionId: string) => invoke<void>('session_close', { sessionId }),
+  /** 后端还活着的会话 id（页面重载后认领会话用） */
+  sessionList: () => invoke<string[]>('session_list'),
 
   queryExecute: (args: {
     sessionId: string;
@@ -239,6 +243,26 @@ export const api = {
 
   redisPublish: (sessionId: string, channel: string, message: string) =>
     invoke<number>('redis_publish', { sessionId, channel, message }),
+
+  redisScan: (args: {
+    sessionId: string;
+    database: string;
+    pattern?: string;
+    cursor?: string;
+    count?: number;
+    kind?: string | null;
+  }) =>
+    invoke<RedisScanPage>('redis_scan', {
+      sessionId: args.sessionId,
+      database: args.database,
+      pattern: args.pattern ?? '*',
+      cursor: args.cursor ?? '0',
+      count: args.count ?? 500,
+      kind: args.kind ?? null,
+    }),
+
+  redisKeyDetail: (sessionId: string, database: string, key: string) =>
+    invoke<RedisKeyDetail>('redis_key_detail', { sessionId, database, key }),
 
   mongoExport: (sessionId: string, database: string, collection: string, path: string) =>
     invoke<number>('mongo_export', { sessionId, database, collection, path }),

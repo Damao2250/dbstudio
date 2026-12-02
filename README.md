@@ -6,7 +6,7 @@
 
 **开源跨平台**数据库 GUI 客户端。技术栈：**Tauri 2 + Rust + React 19 + TypeScript**。
 
-当前版本 **v0.4.0**，约 **9.2 万行**代码（含测试），**1757 个前端测试 + 484 个 Rust 单元测试 + 118 个集成测试**全绿。
+当前版本 **v0.5.0**，约 **9.2 万行**代码（含测试），**1777 个前端测试 + 484 个 Rust 单元测试 + 118 个集成测试**全绿。
 
 > 开源协议：MIT · 欢迎 Issue / PR，见 [CONTRIBUTING.md](CONTRIBUTING.md)。
 
@@ -358,7 +358,7 @@ npm run check   # tsc + eslint + vitest 一条命令跑完
 
 | 层 | 内容 | 数量 |
 |---|---|---|
-| 前端 | 纯函数、组件、store、IPC 契约、对话框 / 视图冒烟 | **1757** |
+| 前端 | 纯函数、组件、store、IPC 契约、对话框 / 视图冒烟 | **1777** |
 | Rust 单元 | SQL 切分、方言、格式化、导入、字典、权限、同步、插件、cron、Proptest | **484** |
 | Rust 集成 | 真实库端到端、SSL、SSH、备份、传输、取消、调试、默认值往返 | **118** |
 
@@ -421,7 +421,7 @@ DBSTUDIO_REQUIRE_LIVE=1 cargo test --manifest-path src-tauri/Cargo.toml --tests
 
 | 测试 | 内容 |
 |---|---|
-| `npm run check` | TypeScript + ESLint + Vitest，1757 个前端测试 |
+| `npm run check` | TypeScript + ESLint + Vitest，1777 个前端测试 |
 | `cargo test --lib` | 484 个 Rust 单元测试，含 Proptest 解析器模糊测试 |
 | `cargo test --tests` | 118 个集成测试，覆盖真实库、SSL、SSH、备份、传输、取消、调试 |
 | `ipc.contract.test.ts` | 前后端命令 / 参数名自动对账，防止字段漂移 |

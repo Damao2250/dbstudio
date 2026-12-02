@@ -4,12 +4,21 @@ import { api } from '../lib/api';
 import { useApp } from '../store/app';
 import { confirmDialog, toast } from '../lib/ui';
 import { Icon } from './Icon';
-import type { CompareResult, TableDiff } from '../lib/types';
+import type { CompareResult, SessionInfo, TableDiff } from '../lib/types';
 
-async function ensureSession(connId: string, current: string | null): Promise<string> {
-  if (current === connId) return connId;
+/**
+ * 打开（或复用）某个连接的会话。
+ *
+ * 只有「store 里没有这个会话」时才真正 open，并告诉调用方是不是新建的：
+ * 对话框关闭时只能关掉自己新建的会话，否则会把用户主界面正在用的连接关掉。
+ */
+async function ensureSession(
+  connId: string,
+  sessions: Record<string, SessionInfo>,
+): Promise<{ sid: string; opened: boolean }> {
+  if (sessions[connId]) return { sid: connId, opened: false };
   await api.sessionOpen(connId);
-  return connId;
+  return { sid: connId, opened: true };
 }
 
 const ACTION_LABEL: Record<string, string> = {
@@ -22,6 +31,7 @@ const ACTION_LABEL: Record<string, string> = {
 export function SchemaSyncDialog({ onClose }: { onClose: () => void }) {
   const connections = useApp((s) => s.connections);
   const session = useApp((s) => s.session);
+  const sessions = useApp((s) => s.sessions);
 
   const [srcConn, setSrcConn] = useState(session?.session_id ?? connections[0]?.id ?? '');
   const [srcDbs, setSrcDbs] = useState<string[]>([]);
@@ -43,8 +53,8 @@ export function SchemaSyncDialog({ onClose }: { onClose: () => void }) {
     if (!srcConn) return;
     void (async () => {
       try {
-        const sid = await ensureSession(srcConn, session?.session_id ?? null);
-        openedRef.current.add(sid);
+        const { sid, opened } = await ensureSession(srcConn, sessions);
+        if (opened) openedRef.current.add(sid);
         setSrcDbs(await api.metaDatabases(sid));
       } catch (e) {
         toast(String(e), 'error');
@@ -57,8 +67,8 @@ export function SchemaSyncDialog({ onClose }: { onClose: () => void }) {
     if (!tgtConn) return;
     void (async () => {
       try {
-        const sid = await ensureSession(tgtConn, session?.session_id ?? null);
-        openedRef.current.add(sid);
+        const { sid, opened } = await ensureSession(tgtConn, sessions);
+        if (opened) openedRef.current.add(sid);
         setTgtDbs(await api.metaDatabases(sid));
       } catch (e) {
         toast(String(e), 'error');

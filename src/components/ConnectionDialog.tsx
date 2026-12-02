@@ -170,11 +170,12 @@ export function ConnectionDialog({
   ];
 
   return (
-    <div className="modal-mask" onClick={onClose}>
+    // 点击遮罩不关闭：连接信息（主机 / 密码 / SSH 隧道…）填一半误点一下就全丢了，
+    // 只允许「取消」按钮或 Esc 关闭。
+    <div className="modal-mask">
       <div
         className="modal wide-conn"
         ref={dialogRef}
-        onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => {
           // Enter 提交（下拉框/多行输入除外）
           if (e.key !== 'Enter' || busy || !form.name) return;

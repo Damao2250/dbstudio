@@ -151,3 +151,25 @@ describe('第 22 章新增配置项', () => {
     expect(normalizeSettings({ confirmDelete: false }).confirmDelete).toBe(false);
   });
 });
+
+describe('对象树默认类型筛选', () => {
+  it('默认只显示表', () => {
+    expect(normalizeSettings({}).objectFilter).toEqual(['table']);
+    expect(DEFAULT_SETTINGS.objectFilter).toEqual(['table']);
+  });
+
+  it('只保留合法的对象类型', () => {
+    expect(
+      normalizeSettings({ objectFilter: ['table', 'view', 'nope', 42, null] }).objectFilter,
+    ).toEqual(['table', 'view']);
+  });
+
+  it('空数组表示全部，原样保留', () => {
+    expect(normalizeSettings({ objectFilter: [] }).objectFilter).toEqual([]);
+  });
+
+  it('非数组退回默认值', () => {
+    expect(normalizeSettings({ objectFilter: 'table' }).objectFilter).toEqual(['table']);
+    expect(normalizeSettings({ objectFilter: null }).objectFilter).toEqual(['table']);
+  });
+});

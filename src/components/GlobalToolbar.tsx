@@ -46,6 +46,8 @@ export function GlobalToolbar() {
   const tab = safeTabs.find((t) => t.id === activeTabId) ?? null;
   const db = tab?.db ?? safeDatabases[0] ?? '';
   const canConnect = !!activeConnId;
+  // Redis 没有表 / 视图 / 外键 / 用户这些关系型概念，相关入口直接置灰
+  const isRedis = session?.kind === 'redis';
 
   return (
     <div className="global-toolbar" role="toolbar" aria-label="全局工具栏">
@@ -82,7 +84,6 @@ export function GlobalToolbar() {
             <span>刷新</span>
           </button>
         </div>
-        <div className="gtb-group-title">连接</div>
       </div>
 
       <div className="gtb-group">
@@ -114,15 +115,14 @@ export function GlobalToolbar() {
             <span>历史</span>
           </button>
         </div>
-        <div className="gtb-group-title">查询</div>
       </div>
 
       <div className="gtb-group">
         <div className="gtb-group-body">
           <button
             className="gtb-btn"
-            disabled={!session || !db}
-            title="查看当前库 ER 图"
+            disabled={!session || !db || isRedis}
+            title={isRedis ? 'Redis 没有 ER 图' : '查看当前库 ER 图'}
             onClick={() => void openErTab(db, tab?.connId)}
           >
             <Icon name="er" size={18} />
@@ -130,8 +130,8 @@ export function GlobalToolbar() {
           </button>
           <button
             className="gtb-btn"
-            disabled={!session}
-            title="导出数据字典"
+            disabled={!session || isRedis}
+            title={isRedis ? 'Redis 没有数据字典' : '导出数据字典'}
             onClick={() => setDictOpen(true)}
           >
             <Icon name="file" size={18} />
@@ -147,15 +147,14 @@ export function GlobalToolbar() {
             <span>监控</span>
           </button>
         </div>
-        <div className="gtb-group-title">对象</div>
       </div>
 
       <div className="gtb-group">
         <div className="gtb-group-body">
           <button
             className="gtb-btn"
-            disabled={!session}
-            title="数据传输"
+            disabled={!session || isRedis}
+            title={isRedis ? 'Redis 不支持数据传输' : '数据传输'}
             onClick={() => setTransferOpen(true)}
           >
             <Icon name="download" size={18} />
@@ -163,8 +162,8 @@ export function GlobalToolbar() {
           </button>
           <button
             className="gtb-btn"
-            disabled={!session}
-            title="结构同步"
+            disabled={!session || isRedis}
+            title={isRedis ? 'Redis 不支持结构同步' : '结构同步'}
             onClick={() => setSchemaSyncOpen(true)}
           >
             <Icon name="link" size={18} />
@@ -172,15 +171,14 @@ export function GlobalToolbar() {
           </button>
           <button
             className="gtb-btn"
-            disabled={!session}
-            title="备份 / 还原"
+            disabled={!session || isRedis}
+            title={isRedis ? 'Redis 不支持备份 / 还原' : '备份 / 还原'}
             onClick={() => setBackupOpen(true)}
           >
             <Icon name="save" size={18} />
             <span>备份</span>
           </button>
         </div>
-        <div className="gtb-group-title">迁移</div>
       </div>
 
       <div className="gtb-group">
@@ -195,8 +193,8 @@ export function GlobalToolbar() {
           </button>
           <button
             className="gtb-btn"
-            disabled={!session}
-            title="用户 / 权限"
+            disabled={!session || isRedis}
+            title={isRedis ? 'Redis 没有用户 / 权限' : '用户 / 权限'}
             onClick={() => setUsersOpen(true)}
           >
             <Icon name="users" size={18} />
@@ -234,7 +232,6 @@ export function GlobalToolbar() {
             <span>AI</span>
           </button>
         </div>
-        <div className="gtb-group-title">工具</div>
       </div>
 
       <div className="gtb-group">
@@ -264,7 +261,6 @@ export function GlobalToolbar() {
             <span>选项</span>
           </button>
         </div>
-        <div className="gtb-group-title">视图</div>
       </div>
     </div>
   );

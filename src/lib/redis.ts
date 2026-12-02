@@ -225,3 +225,68 @@ export function buildRedisSaveScript(draft: RedisSaveDraft): string {
   // HDEL + HSET 必须原子完成，否则中途失败会把原键删掉一半。
   return ['MULTI', ...cmds, 'EXEC'].join('\n');
 }
+
+// ---------------------------------------------------------------- 键浏览器展示层
+
+/** 左侧类型筛选条 */
+export const REDIS_KINDS: { kind: RedisKeyType | 'all'; label: string }[] = [
+  { kind: 'all', label: '全部' },
+  { kind: 'string', label: 'string' },
+  { kind: 'hash', label: 'hash' },
+  { kind: 'list', label: 'list' },
+  { kind: 'set', label: 'set' },
+  { kind: 'zset', label: 'zset' },
+  { kind: 'stream', label: 'stream' },
+];
+
+/** 类型徽标：短标签 + 配色 class */
+export const KIND_META: Record<string, { label: string; cls: string }> = {
+  string: { label: 'S', cls: 'string' },
+  hash: { label: 'H', cls: 'hash' },
+  list: { label: 'L', cls: 'list' },
+  set: { label: 'Set', cls: 'set' },
+  zset: { label: 'Z', cls: 'zset' },
+  stream: { label: 'X', cls: 'stream' },
+  none: { label: '?', cls: 'unknown' },
+  unknown: { label: '?', cls: 'unknown' },
+};
+
+export function kindMeta(kind: string) {
+  return KIND_META[kind] ?? KIND_META.unknown;
+}
+
+export function formatBytes(n: number): string {
+  if (!Number.isFinite(n) || n < 0) return '-';
+  if (n < 1024) return `${n} B`;
+  const units = ['KB', 'MB', 'GB', 'TB'];
+  let v = n / 1024;
+  let i = 0;
+  while (v >= 1024 && i < units.length - 1) {
+    v /= 1024;
+    i += 1;
+  }
+  return `${v.toFixed(v >= 10 ? 0 : 1)} ${units[i]}`;
+}
+
+export function formatTtl(ttl: number): string {
+  if (ttl === -1) return '永久';
+  if (ttl === -2) return '已过期';
+  if (ttl < 0) return '-';
+  const d = Math.floor(ttl / 86400);
+  const h = Math.floor((ttl % 86400) / 3600);
+  const m = Math.floor((ttl % 3600) / 60);
+  const s = ttl % 60;
+  if (d) return `${d} 天 ${h} 小时`;
+  if (h) return `${h} 小时 ${m} 分`;
+  if (m) return `${m} 分 ${s} 秒`;
+  return `${s} 秒`;
+}
+
+/** 把用户输入的 TTL 文本解析成秒；返回 null 表示非法 */
+export function parseTtl(text: string): number | null {
+  const t = text.trim();
+  if (!t) return null;
+  if (!/^\d+$/.test(t)) return null;
+  const n = Number(t);
+  return Number.isSafeInteger(n) ? n : null;
+}

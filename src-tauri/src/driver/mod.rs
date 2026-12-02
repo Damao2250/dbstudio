@@ -254,6 +254,43 @@ pub struct ProcessRow {
     pub info: String,
 }
 
+/// Redis 键的元信息（SCAN 结果）
+#[derive(Debug, Clone, Serialize)]
+pub struct RedisKeyMeta {
+    pub name: String,
+    /// string / hash / list / set / zset / stream / none
+    pub kind: String,
+}
+
+/// 一页 SCAN 结果
+#[derive(Debug, Clone, Serialize)]
+pub struct RedisScanPage {
+    /// 下一页游标，"0" 表示扫完了
+    pub cursor: String,
+    pub keys: Vec<RedisKeyMeta>,
+    /// 当前库的键总数（DBSIZE）。只在第一页（cursor=0）查，避免每页都多一次往返
+    pub total: u64,
+}
+
+/// 单个 key 的完整内容（前端 Redis 编辑器用）
+#[derive(Debug, Clone, Serialize)]
+pub struct RedisKeyDetail {
+    pub key: String,
+    pub kind: String,
+    /// 剩余存活秒数：-1 永久，-2 不存在
+    pub ttl: i64,
+    /// 内部编码（embstr / hashtable / quicklist / skiplist …）
+    pub encoding: String,
+    /// 元素个数（string 为字节长度）
+    pub size: u64,
+    /// 统一成 field/value 两列：
+    /// string -> ("value", 内容)；hash -> (field, value)；list -> (下标, 值)；
+    /// set -> (member, "")；zset -> (member, score)；stream -> (id, "f=v f2=v2")
+    pub entries: Vec<(String, String)>,
+    /// 元素太多时只取了前 N 个
+    pub truncated: bool,
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct TableInfo {
     pub name: String,
@@ -482,6 +519,25 @@ pub trait Connection: Send + Sync {
     /// Redis 专用：返回底层客户端，供 Pub/Sub 等需要独立连接的场景使用。
     fn redis_client(&self) -> Option<::redis::Client> {
         None
+    }
+
+    /// Redis 专用：SCAN 键（带类型）。`kind` 非空时只扫该类型（Redis 6+）。
+    async fn redis_scan(
+        &self,
+        _db: &str,
+        _pattern: &str,
+        _cursor: &str,
+        _count: u64,
+        _kind: Option<&str>,
+    ) -> Result<RedisScanPage> {
+        Err(crate::error::AppError::msg("当前数据源不支持 Redis SCAN"))
+    }
+
+    /// Redis 专用：读取单个 key 的完整内容。
+    async fn redis_key_detail(&self, _db: &str, _key: &str) -> Result<RedisKeyDetail> {
+        Err(crate::error::AppError::msg(
+            "当前数据源不支持 Redis key 详情",
+        ))
     }
 
     /// MongoDB 专用：返回底层客户端，供导入 / 导出使用。

@@ -551,11 +551,11 @@ describe('测试连接 / 保存', () => {
     expect(onClose).toHaveBeenCalled();
   });
 
-  it('遮罩点击关闭', () => {
+  it('遮罩点击不关闭（避免误触丢失已填内容）', () => {
     const onClose = vi.fn();
     const { container } = render(createElement(ConnectionDialog, { onClose }));
     fireEvent.click(container.querySelector('.modal-mask')!);
-    expect(onClose).toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it('Esc 关闭', () => {

@@ -119,7 +119,6 @@ export function DataView({ tab }: { tab: Tab }) {
               </button>
             )}
           </div>
-          <div className="tb-group-title">记录</div>
         </div>
 
         <div className="tb-group">
@@ -136,7 +135,6 @@ export function DataView({ tab }: { tab: Tab }) {
               <Icon name="download" size={16} /><span className="tb-label">导出</span>
             </button>
           </div>
-          <div className="tb-group-title">输出</div>
         </div>
 
         <div className="tb-group">
@@ -167,7 +165,6 @@ export function DataView({ tab }: { tab: Tab }) {
               )}
             </div>
           </div>
-          <div className="tb-group-title">视图</div>
         </div>
 
         <div className="spacer" />

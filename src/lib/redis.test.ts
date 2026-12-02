@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { formatBytes, formatTtl, kindMeta, parseTtl } from './redis';
 
 import {
   buildRedisSaveScript,
@@ -86,5 +87,37 @@ describe('buildRedisSaveScript', () => {
 
   it('Stream 只读，不生成命令', () => {
     expect(buildRedisSaveScript(draft({ type: 'stream' }))).toBe('');
+  });
+});
+
+describe('键浏览器展示层', () => {
+  it('formatTtl 覆盖永久 / 过期 / 天-时-分-秒', () => {
+    expect(formatTtl(-1)).toBe('永久');
+    expect(formatTtl(-2)).toBe('已过期');
+    expect(formatTtl(45)).toBe('45 秒');
+    expect(formatTtl(125)).toBe('2 分 5 秒');
+    expect(formatTtl(3 * 3600 + 600)).toBe('3 小时 10 分');
+    expect(formatTtl(2 * 86400 + 3600)).toBe('2 天 1 小时');
+  });
+
+  it('formatBytes 按 1024 进位', () => {
+    expect(formatBytes(0)).toBe('0 B');
+    expect(formatBytes(1023)).toBe('1023 B');
+    expect(formatBytes(1024)).toBe('1.0 KB');
+    expect(formatBytes(1024 * 1024 * 3)).toBe('3.0 MB');
+  });
+
+  it('parseTtl 只接受非负整数', () => {
+    expect(parseTtl('60')).toBe(60);
+    expect(parseTtl(' 0 ')).toBe(0);
+    expect(parseTtl('')).toBeNull();
+    expect(parseTtl('-1')).toBeNull();
+    expect(parseTtl('1.5')).toBeNull();
+    expect(parseTtl('abc')).toBeNull();
+  });
+
+  it('kindMeta 对未知类型兜底', () => {
+    expect(kindMeta('hash')).toEqual({ label: 'H', cls: 'hash' });
+    expect(kindMeta('whatever')).toEqual({ label: '?', cls: 'unknown' });
   });
 });

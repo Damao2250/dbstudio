@@ -325,8 +325,8 @@ kbd {
 /* ---------------------------------------------------------------- 全局工具栏 */
 
 .global-toolbar {
-  flex: 0 0 54px;
-  height: 54px;
+  flex: 0 0 var(--h-toolbar);
+  height: var(--h-toolbar);
   display: flex;
   align-items: stretch;
   gap: 0;
@@ -347,7 +347,7 @@ kbd {
   justify-content: space-between;
   align-self: stretch;
   flex: 0 0 auto;
-  padding: 3px 8px 0;
+  padding: 4px 8px;
   border-right: 1px solid var(--border-soft);
 }
 
@@ -368,7 +368,7 @@ kbd {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
+  gap: 3px;
   flex: 0 0 auto;
   min-width: 56px;
   height: 40px;
@@ -411,17 +411,6 @@ kbd {
   background: var(--ui-accent-subtle);
   border-color: var(--accent-line);
   color: var(--text-strong);
-}
-
-.gtb-group-title {
-  flex: 0 0 auto;
-  text-align: center;
-  font-size: 9.5px;
-  line-height: 1;
-  letter-spacing: 0.3px;
-  color: var(--text-faint);
-  padding: 2px 0 3px;
-  user-select: none;
 }
 
 /* ---------------------------------------------------------------- 侧边栏 */
@@ -868,7 +857,7 @@ kbd {
 }
 
 .tb-group {
-  padding: 2px 8px 0;
+  padding: 3px 8px;
   border-right: 1px solid var(--border-soft);
 }
 
@@ -899,12 +888,6 @@ kbd {
 .toolbar .tb-group-body > button.primary:hover:not(:disabled) {
   background: var(--accent-hover);
   border-color: var(--accent-hover);
-}
-
-.toolbar .tb-group-title {
-  font-size: 9.5px;
-  letter-spacing: 0.3px;
-  padding: 2px 0 3px;
 }
 
 .toolbar .tb-compact {
@@ -2632,4 +2615,571 @@ kbd {
   font-family: var(--font-mono);
   white-space: pre-wrap;
   word-break: break-all;
+}
+
+/* ---------------------------------------------------------------- Redis 工作台 */
+
+.redis-browser {
+  flex: 1 1 auto;
+  display: flex;
+  min-height: 0;
+  min-width: 0;
+  background: var(--bg);
+}
+
+/* ---- 左侧键列表 ---- */
+
+.redis-keys {
+  flex: 0 0 280px;
+  /* flex 项默认 min-width:auto，长 key 名会把整个面板撑到上千像素，
+     把右侧详情挤出窗口（看起来就是「数据不显示」）。必须显式归零。 */
+  min-width: 0;
+  max-width: 280px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--bg-2);
+  border-right: 1px solid var(--border);
+}
+
+.redis-keys-head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px;
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.redis-search {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 6px;
+  background: var(--bg-3);
+  border: 1px solid var(--border);
+  border-radius: var(--ui-radius-md);
+  color: var(--text-faint);
+}
+
+.redis-search input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font-size: 11.5px;
+  outline: none;
+}
+
+.redis-kind-chips {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.redis-kind-chips button {
+  height: 20px;
+  padding: 0 7px;
+  font-size: 10.5px;
+  color: var(--text-faint);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 10px;
+}
+
+.redis-kind-chips button:hover {
+  background: var(--bg-3);
+  color: var(--text);
+}
+
+.redis-kind-chips button.active {
+  background: var(--ui-accent-subtle);
+  border-color: var(--accent-line);
+  color: var(--text-strong);
+}
+
+.redis-key-list {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  padding: 4px 0;
+}
+
+.redis-key {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 8px;
+  font-size: 12px;
+  color: var(--text);
+  cursor: default;
+}
+
+.redis-key:hover {
+  background: var(--bg-3);
+}
+
+.redis-key.active {
+  background: var(--bg-active);
+  color: #fff;
+}
+
+.redis-key .rk-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rk-badge {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 15px;
+  padding: 0 3px;
+  border-radius: 3px;
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 1;
+  color: #fff;
+  background: var(--text-faint);
+}
+
+.rk-badge.string {
+  background: #2f6fd0;
+}
+.rk-badge.hash {
+  background: #b07a2a;
+}
+.rk-badge.list {
+  background: #2f8f5b;
+}
+.rk-badge.set {
+  background: #7a4fb5;
+}
+.rk-badge.zset {
+  background: #c04a6b;
+}
+.rk-badge.stream {
+  background: #2f8f9f;
+}
+.rk-badge.unknown {
+  background: #6b6b6b;
+}
+
+.redis-more {
+  display: block;
+  width: calc(100% - 16px);
+  height: 24px;
+  margin: 6px 8px;
+  font-size: 11px;
+  color: var(--text-faint);
+  background: var(--bg-3);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--ui-radius-md);
+}
+
+.redis-keys-foot {
+  flex: 0 0 auto;
+  padding: 4px 8px;
+  font-size: 10.5px;
+  color: var(--text-faint);
+  border-top: 1px solid var(--border-soft);
+}
+
+/* ---- 右侧键详情 ---- */
+
+.redis-detail {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.redis-detail-head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: var(--bg-2);
+  border-bottom: 1px solid var(--border);
+}
+
+.redis-key-name {
+  max-width: 40%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-strong);
+}
+
+.redis-meta {
+  font-size: 10.5px;
+  color: var(--text-faint);
+  white-space: nowrap;
+}
+
+.redis-detail-head .spacer {
+  flex: 1 1 auto;
+}
+
+.redis-detail-head button,
+.redis-actions button,
+.redis-empty button {
+  height: 24px;
+  padding: 0 9px;
+  font-size: 11px;
+  color: var(--text);
+  background: var(--bg-3);
+  border: 1px solid var(--border);
+  border-radius: var(--ui-radius-md);
+}
+
+.redis-detail-head button:hover:not(:disabled),
+.redis-actions button:hover:not(:disabled),
+.redis-empty button:hover:not(:disabled) {
+  background: var(--bg-hover);
+}
+
+.redis-detail-head button:disabled,
+.redis-actions button:disabled {
+  opacity: 0.45;
+}
+
+.redis-detail-head button.danger {
+  color: #e06c75;
+}
+
+.redis-empty {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-faint);
+}
+
+.redis-empty .err {
+  color: #e06c75;
+}
+
+.redis-truncated {
+  flex: 0 0 auto;
+  padding: 4px 12px;
+  font-size: 11px;
+  color: #d9a441;
+  background: rgba(217, 164, 65, 0.08);
+  border-bottom: 1px solid var(--border-soft);
+}
+
+/* ---- string 编辑器 ---- */
+
+.redis-string {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+}
+
+.redis-textarea {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 8px 10px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text);
+  background: var(--bg-3);
+  border: 1px solid var(--border);
+  border-radius: var(--ui-radius-md);
+  outline: none;
+  resize: none;
+}
+
+/* ---- hash / list / set / zset / stream 表格 ---- */
+
+.redis-table-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+}
+
+.redis-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.redis-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 5px 8px;
+  text-align: left;
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--text-faint);
+  background: var(--bg-2);
+  border-bottom: 1px solid var(--border);
+}
+
+.redis-table td {
+  padding: 3px 8px;
+  vertical-align: middle;
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.redis-table td.mono {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  word-break: break-all;
+}
+
+.redis-table td.idx {
+  width: 80px;
+  color: var(--text-faint);
+}
+
+.redis-table td.score {
+  width: 130px;
+}
+
+.redis-table td.ops,
+.redis-table th.ops {
+  width: 150px;
+  white-space: nowrap;
+  text-align: right;
+}
+
+.redis-table input {
+  width: 100%;
+  height: 24px;
+  padding: 0 6px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--text);
+  background: var(--bg-3);
+  border: 1px solid transparent;
+  border-radius: 3px;
+  outline: none;
+}
+
+.redis-table input:focus {
+  background: var(--bg);
+  border-color: var(--accent-line);
+}
+
+.redis-table td.ops button {
+  height: 22px;
+  margin-left: 4px;
+  padding: 0 8px;
+  font-size: 10.5px;
+  color: var(--text);
+  background: var(--bg-3);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+}
+
+.redis-table td.ops button:hover:not(:disabled) {
+  background: var(--bg-hover);
+}
+
+.redis-table td.ops button:disabled {
+  opacity: 0.4;
+}
+
+.redis-add-row td {
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.redis-actions {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--border-soft);
+}
+
+.redis-actions input {
+  flex: 0 1 320px;
+  height: 24px;
+  padding: 0 8px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--text);
+  background: var(--bg-3);
+  border: 1px solid var(--border);
+  border-radius: var(--ui-radius-md);
+  outline: none;
+}
+
+.redis-actions .spacer {
+  flex: 1 1 auto;
+}
+
+.redis-actions .hint {
+  font-size: 10.5px;
+  color: var(--text-faint);
+}
+
+.redis-key-group {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 8px;
+  font-size: 12px;
+  color: var(--text);
+  cursor: default;
+  user-select: none;
+}
+
+.redis-key-group:hover {
+  background: var(--bg-3);
+}
+
+.redis-key-group .caret {
+  width: 10px;
+  font-size: 9px;
+  color: var(--text-faint);
+}
+
+.redis-key-group .rk-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+
+.redis-key-group .tree-count {
+  flex: 0 0 auto;
+  font-size: 10px;
+  color: var(--text-faint);
+}
+
+/* ---------------------------------------------------------------- 菜单栏并入标题栏 */
+
+.titlebar .menubar {
+  height: auto;
+  flex: 0 0 auto;
+  align-self: stretch;
+  padding: 0;
+  background: transparent;
+  border-bottom: none;
+}
+
+.titlebar .menubar .menu-item {
+  padding: 0 9px;
+}
+
+/* 下拉菜单相对菜单项定位，不再依赖硬编码的 left 偏移 */
+.menubar .menu-item {
+  position: relative;
+}
+
+.menu-drop {
+  top: 100%;
+  left: 0;
+}
+
+/* ---------------------------------------------------------------- 标签栏横向滚动条 */
+
+.tabbar-wrap {
+  position: relative;
+  flex: 0 0 var(--h-tabbar);
+  height: var(--h-tabbar);
+  min-width: 0;
+  display: flex;
+}
+
+.tabbar-wrap .tabbar {
+  flex: 1 1 auto;
+  height: 100%;
+}
+
+/* 覆盖在标签栏底部的一条细滚动条：标签多到溢出时可以拖动 */
+.tabbar-scroll {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 5px;
+  z-index: 5;
+  cursor: pointer;
+}
+
+.tabbar-scroll-thumb {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: 3px;
+  background: var(--text-faint);
+  opacity: 0.45;
+  cursor: grab;
+}
+
+.tabbar-scroll-thumb:hover {
+  opacity: 0.8;
+}
+
+.tabbar-scroll-thumb:active {
+  opacity: 0.95;
+  cursor: grabbing;
+}
+
+/* ---------------------------------------------------------------- 选项：对象树默认类型 */
+
+.opt-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 8px 0 4px;
+}
+
+.opt-chips button {
+  height: 22px;
+  padding: 0 9px;
+  border-radius: var(--ui-radius-pill);
+  border: 1px solid transparent;
+  background: var(--bg-3);
+  color: var(--text-dim);
+  font-size: 11px;
+  line-height: 20px;
+}
+
+.opt-chips button:hover {
+  background: var(--bg-4);
+  color: var(--text);
+}
+
+.opt-chips button.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
 }

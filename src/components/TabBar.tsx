@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent } from 'react';
 import { WebviewWindow } from '@tauri-apps/api/webviewWindow';
 import { useApp, type Tab } from '../store/app';
 import { Icon } from './Icon';
@@ -9,6 +9,7 @@ const ICON: Record<string, string> = {
   ddl: 'design',
   er: 'er',
   plan: 'grid',
+  redis: 'database',
 };
 
 interface Menu {
@@ -73,6 +74,8 @@ export function TabBar() {
   const dragFrom = useRef<number | null>(null);
   const [dragOver, setDragOver] = useState<number | null>(null);
   const barRef = useRef<HTMLDivElement | null>(null);
+  /** 标签栏横向滚动状态（用来画可拖动的滚动条） */
+  const [scroll, setScroll] = useState({ left: 0, client: 0, total: 0 });
 
   // 中键关闭 + 滚轮横向滚动
   useEffect(() => {
@@ -90,13 +93,70 @@ export function TabBar() {
     return () => el.removeEventListener('wheel', onWheel);
   }, []);
 
+  // 跟踪标签栏的横向滚动，驱动底部滚动条
+  useEffect(() => {
+    const el = barRef.current;
+    if (!el) return;
+    const update = () =>
+      setScroll({ left: el.scrollLeft, client: el.clientWidth, total: el.scrollWidth });
+    update();
+    el.addEventListener('scroll', update, { passive: true });
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(update);
+      ro.observe(el);
+    }
+    return () => {
+      el.removeEventListener('scroll', update);
+      ro?.disconnect();
+    };
+  }, [tabs.length]);
+
   // 让当前标签始终可见
   useEffect(() => {
     const el = barRef.current?.querySelector<HTMLElement>('.tab.active');
     el?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [activeTabId]);
 
+  const overflow = scroll.total > scroll.client + 1;
+  const thumbW = overflow ? Math.max(28, (scroll.client / scroll.total) * scroll.client) : 0;
+  const thumbLeft = overflow
+    ? (scroll.left / Math.max(1, scroll.total - scroll.client)) * (scroll.client - thumbW)
+    : 0;
+
+  /** 拖动滚动条滑块 */
+  const startThumbDrag = (e: ReactMouseEvent) => {
+    const el = barRef.current;
+    if (!el) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const startX = e.clientX;
+    const startLeft = el.scrollLeft;
+    const ratio = (scroll.total - scroll.client) / Math.max(1, scroll.client - thumbW);
+    const onMove = (ev: MouseEvent) => {
+      el.scrollLeft = startLeft + (ev.clientX - startX) * ratio;
+    };
+    const onUp = () => {
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+    };
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+  };
+
+  /** 点击滚动条空白处：跳到对应位置 */
+  const jumpTrack = (e: ReactMouseEvent) => {
+    if (e.target !== e.currentTarget) return;
+    const el = barRef.current;
+    if (!el) return;
+    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const x = e.clientX - rect.left - thumbW / 2;
+    const ratio = (scroll.total - scroll.client) / Math.max(1, scroll.client - thumbW);
+    el.scrollLeft = Math.max(0, Math.min(scroll.total - scroll.client, x * ratio));
+  };
+
   return (
+    <div className="tabbar-wrap">
     <div
       className="tabbar"
       ref={barRef}
@@ -210,6 +270,17 @@ export function TabBar() {
       >
         <Icon name="plus" size={12} />
       </button>
+    </div>
+
+      {overflow && (
+        <div className="tabbar-scroll" onMouseDown={jumpTrack} title="拖动横向滚动标签">
+          <div
+            className="tabbar-scroll-thumb"
+            style={{ width: thumbW, transform: `translateX(${thumbLeft}px)` }}
+            onMouseDown={startThumbDrag}
+          />
+        </div>
+      )}
 
       {menu && (
         <>

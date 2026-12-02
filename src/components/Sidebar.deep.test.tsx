@@ -1,6 +1,7 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { render, cleanup, fireEvent, waitFor, act } from '@testing-library/react';
 import { createElement } from 'react';
+import { DEFAULT_SETTINGS } from '../lib/settings';
 
 /**
  * Sidebar 深度测试：连接分组 / 对象树右键菜单 / 键盘导航 / 删除清空。
@@ -105,6 +106,8 @@ const COLS = [
 
 function seed(over: Record<string, unknown> = {}) {
   useApp.setState({
+    // 这些用例验证树本身，默认筛选放开成「全部」
+    settings: { ...DEFAULT_SETTINGS, objectFilter: [] },
     connections: [mkConn()],
     sessions: { c1: { session_id: 'c1', kind: 'mysql', version: '8.0.45', database: 'shop' } },
     activeConnId: 'c1',

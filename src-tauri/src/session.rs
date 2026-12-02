@@ -123,6 +123,20 @@ impl SessionManager {
             .ok_or_else(|| AppError::NoSession(session_id.to_string()))
     }
 
+    /// 已存在的会话（不报错）。供 `session_open` 做幂等复用。
+    pub fn existing(&self, session_id: &str) -> Option<Arc<dyn Connection>> {
+        self.sessions
+            .read()
+            .unwrap()
+            .get(session_id)
+            .map(|e| e.conn.clone())
+    }
+
+    /// 当前活着的会话 id（前端页面重载后用来认领会话）。
+    pub fn ids(&self) -> Vec<String> {
+        self.sessions.read().unwrap().keys().cloned().collect()
+    }
+
     pub async fn close(&self, session_id: &str) {
         let removed = self.sessions.write().unwrap().remove(session_id);
         if let Some(entry) = removed {

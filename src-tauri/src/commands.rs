@@ -155,6 +155,40 @@ pub async fn redis_publish(
     Ok(n.max(0) as u64)
 }
 
+/// Redis：SCAN 键（带类型），供左侧键列表 / 搜索使用。
+#[tauri::command]
+pub async fn redis_scan(
+    state: State<'_, AppState>,
+    session_id: String,
+    database: String,
+    pattern: Option<String>,
+    cursor: Option<String>,
+    count: Option<u64>,
+    kind: Option<String>,
+) -> Result<crate::driver::RedisScanPage> {
+    let conn = state.sessions.get(&session_id)?;
+    conn.redis_scan(
+        &database,
+        pattern.as_deref().unwrap_or("*"),
+        cursor.as_deref().unwrap_or("0"),
+        count.unwrap_or(500),
+        kind.as_deref(),
+    )
+    .await
+}
+
+/// Redis：读取单个 key 的完整内容（类型 / TTL / 编码 / 元素）。
+#[tauri::command]
+pub async fn redis_key_detail(
+    state: State<'_, AppState>,
+    session_id: String,
+    database: String,
+    key: String,
+) -> Result<crate::driver::RedisKeyDetail> {
+    let conn = state.sessions.get(&session_id)?;
+    conn.redis_key_detail(&database, &key).await
+}
+
 // ---------------------------------------------------------------- MongoDB 导入 / 导出
 
 /// 把一个集合导出成 JSON 数组文件。
@@ -711,13 +745,27 @@ pub async fn session_open(
         cfg.proxy = None;
     }
     let database = cfg.database.clone();
-    let conn = state.sessions.open(&connection_id, cfg).await?;
+    // 已存在就复用，不报错。
+    //
+    // 前端可能因为页面重载 / 对话框重复打开而丢掉本地会话状态，
+    // 此时后端还握着连接。以前这里直接返回「该会话已存在，请先断开再重连」，
+    // 用户就卡在「界面未连接、点连接又报错」的死角。
+    let conn = match state.sessions.existing(&connection_id) {
+        Some(c) => c,
+        None => state.sessions.open(&connection_id, cfg).await?,
+    };
     Ok(SessionInfo {
         session_id: connection_id,
         kind: conn.kind(),
         version: conn.server_version(),
         database,
     })
+}
+
+/// 当前活着的会话 id。前端启动 / 页面重载后用它把会话认领回来。
+#[tauri::command]
+pub fn session_list(state: State<'_, AppState>) -> Vec<String> {
+    state.sessions.ids()
 }
 
 #[tauri::command]

@@ -16,7 +16,8 @@ use tokio::sync::Mutex;
 use super::dialect::{Dialect, REDIS_DIALECT};
 use super::{
     CellValue, ColumnInfo, ColumnMeta, ConnConfig, Connection, DbKind, Driver, ExecSummary,
-    ForeignKeyInfo, IndexInfo, PageSink, ProcessRow, TableInfo,
+    ForeignKeyInfo, IndexInfo, PageSink, ProcessRow, RedisKeyDetail, RedisKeyMeta, RedisScanPage,
+    TableInfo,
 };
 use crate::error::{AppError, Result};
 
@@ -756,16 +757,236 @@ impl Connection for RedisConnection {
     fn redis_client(&self) -> Option<::redis::Client> {
         Some(self.client.clone())
     }
+
+    async fn redis_scan(
+        &self,
+        db: &str,
+        pattern: &str,
+        cursor: &str,
+        count: u64,
+        kind: Option<&str>,
+    ) -> Result<RedisScanPage> {
+        let mut conn = self.conn.lock().await;
+        select_db(&mut conn, db).await?;
+        let pattern = if pattern.trim().is_empty() {
+            "*"
+        } else {
+            pattern.trim()
+        };
+        let cursor = if cursor.trim().is_empty() {
+            "0"
+        } else {
+            cursor.trim()
+        };
+        let mut args = vec![
+            "SCAN".to_string(),
+            cursor.to_string(),
+            "MATCH".to_string(),
+            pattern.to_string(),
+            "COUNT".to_string(),
+            count.max(1).to_string(),
+        ];
+        let kind_filter = kind
+            .map(str::trim)
+            .filter(|k| !k.is_empty() && *k != "all")
+            .map(|k| k.to_string());
+        if let Some(k) = &kind_filter {
+            args.push("TYPE".into());
+            args.push(k.clone());
+        }
+        let value = match run_command(&mut conn, &args).await {
+            Ok(v) => v,
+            // Redis < 6 不支持 SCAN ... TYPE：退回不带类型过滤，下面按 TYPE 结果本地筛
+            Err(_) if kind_filter.is_some() => run_command(&mut conn, &args[..6]).await?,
+            Err(e) => return Err(e),
+        };
+        let (next, keys) = scan_page(&value);
+        // 一次 pipeline 拿全部 TYPE，避免每个 key 一次往返
+        let kinds: Vec<String> = if keys.is_empty() {
+            Vec::new()
+        } else {
+            let mut pipe = redis::pipe();
+            for k in &keys {
+                pipe.cmd("TYPE").arg(k);
+            }
+            pipe.query_async(&mut *conn).await.unwrap_or_default()
+        };
+        let keys = keys
+            .into_iter()
+            .enumerate()
+            .map(|(i, name)| RedisKeyMeta {
+                name,
+                kind: kinds.get(i).cloned().unwrap_or_else(|| "unknown".into()),
+            })
+            .filter(|k| kind_filter.as_deref().is_none_or(|f| k.kind == f))
+            .collect();
+        // 第一页顺手拿一下总数，前端可以显示「已加载 / 总数」
+        let total = if cursor == "0" {
+            int_command(&mut conn, &["DBSIZE".into()]).await
+        } else {
+            0
+        };
+        Ok(RedisScanPage {
+            cursor: next,
+            keys,
+            total,
+        })
+    }
+
+    async fn redis_key_detail(&self, db: &str, key: &str) -> Result<RedisKeyDetail> {
+        const MAX: usize = 5000;
+        let mut conn = self.conn.lock().await;
+        select_db(&mut conn, db).await?;
+        let kind = run_command(&mut conn, &["TYPE".into(), key.into()])
+            .await
+            .ok()
+            .and_then(|v| value_text(&v))
+            .unwrap_or_else(|| "none".into());
+        if kind == "none" {
+            return Err(AppError::msg(format!("key 不存在：{key}")));
+        }
+        let ttl = run_command(&mut conn, &["TTL".into(), key.into()])
+            .await
+            .ok()
+            .and_then(|v| value_text(&v))
+            .and_then(|s| s.parse::<i64>().ok())
+            .unwrap_or(-1);
+        let encoding = run_command(&mut conn, &["OBJECT".into(), "ENCODING".into(), key.into()])
+            .await
+            .ok()
+            .and_then(|v| value_text(&v))
+            .unwrap_or_default();
+
+        let mut truncated = false;
+        let mut entries: Vec<(String, String)> = Vec::new();
+        let size = match kind.as_str() {
+            "string" => {
+                let v = run_command(&mut conn, &["GET".into(), key.into()]).await?;
+                let text = value_text(&v).unwrap_or_default();
+                let len = text.len() as u64;
+                entries.push(("value".into(), text));
+                len
+            }
+            "hash" => {
+                let v = run_command(&mut conn, &["HGETALL".into(), key.into()]).await?;
+                entries = value_pairs(&v);
+                let len = entries.len() as u64;
+                if entries.len() > MAX {
+                    entries.truncate(MAX);
+                    truncated = true;
+                }
+                len
+            }
+            "list" => {
+                let len = int_command(&mut conn, &["LLEN".into(), key.into()]).await;
+                let end = (MAX as u64).saturating_sub(1);
+                let v = run_command(
+                    &mut conn,
+                    &["LRANGE".into(), key.into(), "0".into(), end.to_string()],
+                )
+                .await?;
+                entries = value_list(&v)
+                    .into_iter()
+                    .enumerate()
+                    .map(|(i, s)| (i.to_string(), s))
+                    .collect();
+                truncated = len > entries.len() as u64;
+                len
+            }
+            "set" => {
+                let len = int_command(&mut conn, &["SCARD".into(), key.into()]).await;
+                let mut cursor = "0".to_string();
+                loop {
+                    let v = run_command(
+                        &mut conn,
+                        &[
+                            "SSCAN".into(),
+                            key.into(),
+                            cursor.clone(),
+                            "COUNT".into(),
+                            "1000".into(),
+                        ],
+                    )
+                    .await?;
+                    let (next, batch) = scan_page(&v);
+                    entries.extend(batch.into_iter().map(|m| (m, String::new())));
+                    cursor = next;
+                    if cursor == "0" || entries.len() >= MAX {
+                        break;
+                    }
+                }
+                if entries.len() > MAX {
+                    entries.truncate(MAX);
+                    truncated = true;
+                }
+                len
+            }
+            "zset" => {
+                let len = int_command(&mut conn, &["ZCARD".into(), key.into()]).await;
+                let end = (MAX as u64).saturating_sub(1);
+                let v = run_command(
+                    &mut conn,
+                    &[
+                        "ZRANGE".into(),
+                        key.into(),
+                        "0".into(),
+                        end.to_string(),
+                        "WITHSCORES".into(),
+                    ],
+                )
+                .await?;
+                entries = value_list(&v)
+                    .chunks(2)
+                    .filter(|p| p.len() == 2)
+                    .map(|p| (p[0].clone(), p[1].clone()))
+                    .collect();
+                truncated = len > entries.len() as u64;
+                len
+            }
+            "stream" => {
+                let len = int_command(&mut conn, &["XLEN".into(), key.into()]).await;
+                let v = run_command(
+                    &mut conn,
+                    &[
+                        "XRANGE".into(),
+                        key.into(),
+                        "-".into(),
+                        "+".into(),
+                        "COUNT".into(),
+                        MAX.to_string(),
+                    ],
+                )
+                .await?;
+                entries = stream_entries(&v);
+                truncated = len > entries.len() as u64;
+                len
+            }
+            other => return Err(AppError::msg(format!("暂不支持的 Redis 类型：{other}"))),
+        };
+        Ok(RedisKeyDetail {
+            key: key.to_string(),
+            kind,
+            ttl,
+            encoding,
+            size,
+            entries,
+            truncated,
+        })
+    }
 }
 
 async fn select_db(conn: &mut MultiplexedConnection, db: &str) -> Result<()> {
     let db = db.trim();
-    if db.is_empty() || db == "0" {
+    if db.is_empty() {
         return Ok(());
     }
     if !db.chars().all(|c| c.is_ascii_digit()) {
         return Err(AppError::msg(format!("非法的 Redis 库编号：{db}")));
     }
+    // 必须每次都发 SELECT，包括 0。
+    // 连接是共享的 multiplexed 连接，库号是连接级状态：上一个操作可能把它切到了 db1，
+    // 这里如果因为 db == "0" 就跳过，后面的 SCAN / TYPE 会跑在错误的库上
+    // （表现为「db0 里只看到 db1 的 key」）。
     run_command(conn, &["SELECT".into(), db.into()]).await?;
     Ok(())
 }
@@ -1071,6 +1292,42 @@ fn scan_page(v: &Value) -> (String, Vec<String>) {
 
 fn quote_arg(s: &str) -> String {
     format!("'{}'", s.replace('\\', "\\\\").replace('\'', "\\'"))
+}
+
+/// 执行返回整数的命令（LLEN / SCARD / ZCARD / XLEN …），失败当 0。
+async fn int_command(conn: &mut MultiplexedConnection, args: &[String]) -> u64 {
+    run_command(conn, args)
+        .await
+        .ok()
+        .and_then(|v| value_text(&v))
+        .and_then(|s| s.parse::<u64>().ok())
+        .unwrap_or(0)
+}
+
+/// XRANGE 的结果是 `[[id, [field, value, ...]], ...]`，展平成 (id, "f=v f2=v2")。
+fn stream_entries(v: &Value) -> Vec<(String, String)> {
+    let items = match v {
+        Value::Array(items) => items,
+        _ => return Vec::new(),
+    };
+    items
+        .iter()
+        .filter_map(|item| {
+            let parts = match item {
+                Value::Array(p) => p,
+                _ => return None,
+            };
+            let id = parts.first().and_then(value_text)?;
+            let fields = parts.get(1).map(value_list).unwrap_or_default();
+            let text = fields
+                .chunks(2)
+                .filter(|p| p.len() == 2)
+                .map(|p| format!("{}={}", p[0], p[1]))
+                .collect::<Vec<_>>()
+                .join(" ");
+            Some((id, text))
+        })
+        .collect()
 }
 
 fn unquote_ident(s: &str) -> String {
