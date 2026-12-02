@@ -1378,8 +1378,10 @@ pub async fn pg_debug_start(
     .await;
     match wait {
         Ok(Ok(_)) => {}
-        // pgAdmin 也把这条消息当成「目标已结束」而不是致命错误
-        Ok(Err(e)) if e.to_string().contains("select() failed waiting for target") => {}
+        // pgAdmin 也把这些消息当成「目标已结束」而不是致命错误
+        Ok(Err(e))
+            if e.to_string().contains("select() failed waiting for target")
+                || e.to_string().contains("debugger connection terminated") => {}
         Ok(Err(e)) => {
             target_task.abort();
             let _ = proxy.close().await;
@@ -1438,10 +1440,9 @@ pub async fn pg_debug_step(session: &PgDebugSession, action: &str) -> Result<PgD
             )));
         }
     };
-    let sql = format!(
-        "SELECT func::text, targetname, linenumber FROM {func}({})",
-        session.sid
-    );
+    // pldbg_step_* / pldbg_continue 返回 breakpoint 复合类型；
+    // 直接 SELECT * 才能拿到 func / targetname / linenumber。
+    let sql = format!("SELECT * FROM {func}({})", session.sid);
     let step = tokio::time::timeout(
         std::time::Duration::from_secs(300),
         session.proxy.query_rows(&sql, 1),
@@ -1450,8 +1451,13 @@ pub async fn pg_debug_step(session: &PgDebugSession, action: &str) -> Result<PgD
     .map_err(|_| AppError::msg("调试单步超时（5 分钟）"))?;
     let rows = match step {
         Ok((_, rows)) => rows,
-        // 目标函数执行结束时 pldbg 可能返回这条消息，不是真正的失败
-        Err(e) if e.to_string().contains("select() failed waiting for target") => Vec::new(),
+        // 目标函数执行结束时 pldbg 可能返回这些消息，不是真正的失败
+        Err(e)
+            if e.to_string().contains("select() failed waiting for target")
+                || e.to_string().contains("debugger connection terminated") =>
+        {
+            Vec::new()
+        }
         Err(e) => return Err(e),
     };
     let finished = rows.is_empty()
