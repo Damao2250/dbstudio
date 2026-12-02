@@ -5,6 +5,16 @@
 
 ## [Unreleased]
 
+### 修复
+
+- **PostgreSQL 调试器 continue**：`pldbg_continue` / `pldbg_step_*` 返回 `breakpoint`
+  复合类型，改为 `SELECT * FROM ...`；目标函数结束时服务端返回
+  `debugger connection terminated`，现在按“正常结束”处理，不再误报 `db error`。
+  PostgreSQL 错误信息补充 SQLSTATE / detail / hint，便于定位。
+- **CI 真实库任务**：三平台测试任务只编译集成测试；新增 `live-mysql` 与
+  `live-postgres` 任务，用 Docker Compose 起真实 MySQL / PostgreSQL + pldebugger
+  跑集成测试；RustSec 任务补 `checks: write` 权限。
+
 ### 安全
 
 - **依赖安全清零**：`tiberius` 升级到 0.13（移除旧 `rustls 0.21` / `rustls-webpki 0.101`），
