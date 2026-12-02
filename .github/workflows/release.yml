@@ -61,7 +61,18 @@ jobs:
         with:
           tagName: ${{ github.ref_name }}
           releaseName: 'DB Studio ${{ github.ref_name }}'
-          releaseBody: '见 CHANGELOG'
-          releaseDraft: true
+          releaseBody: |
+            ## DB Studio ${{ github.ref_name }}
+
+            开源跨平台数据库 GUI 客户端。
+
+            - 11 种数据源：MySQL / MariaDB / PostgreSQL / SQLite / SQL Server / Redis / MongoDB / GaussDB / Oracle / Snowflake / 达梦 DM
+            - PostgreSQL / GaussDB `pldbgapi` 服务端断点调试
+            - 真实 MySQL / PostgreSQL 集成测试与三平台原生构建
+            - RustSec / npm audit / gitleaks 安全扫描
+            - 完整更新记录见 [CHANGELOG.md](https://github.com/Damao2250/dbstudio/blob/main/CHANGELOG.md)
+
+            > 未签名安装包可能触发系统安全提示；生产使用请自行签名 / 公证。
+          releaseDraft: false
           prerelease: false
           args: ${{ matrix.args }}
