@@ -59,7 +59,7 @@
 
 ## 明确不做
 
-- Navicat Cloud / On-Prem Server / 协同合作
+- 商业协同服务 / On-Prem Server / 协同合作
 - PHP 脚本式 HTTP 隧道（安全反模式）
-- 复制 Navicat 图标 / 位图 / 专有文案
+- 复制第三方商业软件的图标 / 位图 / 专有文案
 - 绕过试用期 / 破解

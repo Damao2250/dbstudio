@@ -84,6 +84,12 @@ async fn ssl_verify_full_rejects_self_signed() {
 
 #[tokio::test]
 async fn ssl_mode_persists_roundtrip() {
+    let probe = format!("probe-{}", std::process::id());
+    if dbstudio_lib::crypto::seal(&probe, "x").is_err() {
+        eprintln!("跳过：系统密钥库不可用");
+        return;
+    }
+    dbstudio_lib::crypto::forget(&probe);
     let dir = std::env::temp_dir().join(format!("dbstudio_ssl_{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
