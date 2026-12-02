@@ -1,0 +1,7 @@
+[advisories]
+# quick-xml 0.38.4 的版本号来自 vendored 0.41.0 源码（见 vendor/README.md），
+# 两个通告已在源码中修复；这里忽略是因为 Cargo.lock 仍显示 0.38.4。
+ignore = [
+  "RUSTSEC-2026-0194",
+  "RUSTSEC-2026-0195",
+]
