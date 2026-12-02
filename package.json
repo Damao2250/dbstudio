@@ -34,7 +34,7 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
-    "@eslint/js": "^10.0.1",
+    "@eslint/js": "^9.39.5",
     "@tauri-apps/cli": "^2",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
@@ -83,5 +83,8 @@
     "oracle",
     "snowflake",
     "dm"
-  ]
+  ],
+  "overrides": {
+    "cross-spawn": "^7.1.2"
+  }
 }
