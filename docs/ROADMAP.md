@@ -1,6 +1,6 @@
 # DB Studio 路线图
 
-> 当前版本：**v0.3.0**  
+> 当前版本：**v0.4.0**  
 > 数据源：**11 种**（MySQL / MariaDB / PostgreSQL / SQLite / SQL Server / Redis / MongoDB / GaussDB / Oracle / Snowflake / 达梦 DM）  
 > 测试：**1757 前端 + 484 Rust 单元 + 118 集成**
 
