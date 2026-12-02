@@ -73,6 +73,18 @@ jobs:
             - 完整更新记录见 [CHANGELOG.md](https://github.com/Damao2250/dbstudio/blob/main/CHANGELOG.md)
 
             > 未签名安装包可能触发系统安全提示；生产使用请自行签名 / 公证。
-          releaseDraft: false
+          releaseDraft: true
           prerelease: false
           args: ${{ matrix.args }}
+
+  publish:
+    name: Publish release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Publish draft after all platform assets are uploaded
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release edit "${{ github.ref_name }}" --draft=false --latest
