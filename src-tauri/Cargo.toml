@@ -9,7 +9,7 @@ repository = "https://github.com/Damao2250/dbstudio"
 homepage = "https://github.com/Damao2250/dbstudio#readme"
 keywords = ["database", "gui", "tauri", "mysql", "postgresql"]
 categories = ["database", "gui"]
-rust-version = "1.87"
+rust-version = "1.88"
 edition = "2024"
 
 [lib]
@@ -29,11 +29,11 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tokio = { version = "1", features = ["rt-multi-thread", "sync", "time", "macros", "process", "io-util"] }
 mysql_async = { version = "0.37", features = ["default-rustls-ring"] }
-tiberius = { version = "0.12", default-features = false, features = ["rustls", "tds73", "chrono"] }
+tiberius = { version = "0.13", default-features = false, features = ["rustls", "tds73", "chrono"] }
 redis = { version = "0.32", features = ["tokio-comp", "connection-manager", "tokio-rustls-comp", "sentinel"] }
 mongodb = "3"
 oracle-rs = "0.1.7"
-snowflake-api = "0.14"
+snowflake-api = { version = "0.14", default-features = false }
 tokio-dameng = "0.1"
 arrow-array = "57"
 arrow-schema = "57"
@@ -99,3 +99,11 @@ debug = 0
 
 [profile.test]
 debug = 0
+
+[patch.crates-io]
+# 0.14.0 在关闭 cert-auth 时仍引用 cert_request_body，导致无法编译；
+# 本地补丁只修正该 cfg 分支，不改变密码认证行为。
+snowflake-api = { path = "../vendor/snowflake-api" }
+# object_store 0.12 仍要求 quick-xml ^0.38；用 0.41 源码补丁修复两个 DoS 通告，
+# 版本号保持 0.38.4 以匹配上游依赖约束。
+quick-xml = { path = "../vendor/quick-xml" }

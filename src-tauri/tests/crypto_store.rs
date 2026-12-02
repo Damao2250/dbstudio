@@ -39,6 +39,13 @@ fn store_save_and_reload() {
     let _ = std::fs::remove_file(&path);
 
     let store = Store::open(&path).expect("open store");
+    // CI 的 Linux runner 没有 Secret Service；没有密钥库时跳过，避免把环境问题当成代码失败。
+    let probe = format!("probe-{}", uuid::Uuid::new_v4());
+    if crypto::seal(&probe, "x").is_err() {
+        eprintln!("跳过：系统密钥库不可用");
+        return;
+    }
+    crypto::forget(&probe);
     let row = store
         .save_connection(ConnectionInput {
             id: None,

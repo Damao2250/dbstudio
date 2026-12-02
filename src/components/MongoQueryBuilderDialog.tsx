@@ -39,7 +39,6 @@ function parseObject(text: string, label: string): Record<string, unknown> {
   try {
     value = JSON.parse(t);
   } catch (e) {
-    // eslint-disable-next-line preserve-caught-error
     throw new Error(`${label} JSON 无效：${e}`);
   }
   if (value == null || typeof value !== 'object' || Array.isArray(value)) {

@@ -21,6 +21,25 @@ use crate::error::{AppError, Result};
 /// 单条查询 / 事务步骤的执行上限。连接超时是另一个值。
 const QUERY_TIMEOUT: Duration = Duration::from_secs(300);
 
+/// `tokio_postgres::Error` 的 Display 经常只有 "db error"，
+/// 把服务端返回的 SQLSTATE / message / detail 拼进去，调试器与用户才能看到真正原因。
+fn pg_error(e: tokio_postgres::Error) -> AppError {
+    if let Some(db) = e.as_db_error() {
+        let mut msg = format!("PostgreSQL 错误 {}: {}", db.code().code(), db.message());
+        if let Some(detail) = db.detail() {
+            msg.push('；');
+            msg.push_str(detail);
+        }
+        if let Some(hint) = db.hint() {
+            msg.push_str("；提示：");
+            msg.push_str(hint);
+        }
+        AppError::msg(msg)
+    } else {
+        AppError::msg(e.to_string())
+    }
+}
+
 pub struct PostgresDriver {
     pub kind: DbKind,
 }
@@ -322,7 +341,7 @@ impl Connection for PostgresConnection {
     ) -> Result<(Vec<ColumnMeta>, Vec<Vec<CellValue>>)> {
         let token = self.client.cancel_token();
         let rows = match tokio::time::timeout(QUERY_TIMEOUT, self.client.query(sql, &[])).await {
-            Ok(r) => r.map_err(|e| AppError::msg(e.to_string()))?,
+            Ok(r) => r.map_err(pg_error)?,
             Err(_) => {
                 let _ = token.cancel_query(tls_connector()).await;
                 return Err(AppError::msg("PostgreSQL 查询超时（5 分钟）"));
@@ -344,7 +363,7 @@ impl Connection for PostgresConnection {
             Ok(Err(_)) => {
                 match tokio::time::timeout(QUERY_TIMEOUT, self.client.batch_execute(sql)).await {
                     Ok(r) => {
-                        r.map_err(|e| AppError::msg(e.to_string()))?;
+                        r.map_err(pg_error)?;
                         Ok(0)
                     }
                     Err(_) => {
