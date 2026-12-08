@@ -36,7 +36,7 @@ oracle-rs = "0.1.7"
 snowflake-api = { version = "0.14", default-features = false }
 tokio-dameng = "0.1"
 arrow-array = "57"
-arrow-schema = "57"
+arrow-schema = "60"
 arrow-cast = "57"
 tokio-util = { version = "0.7", features = ["compat"] }
 tokio-postgres = { version = "0.7", features = [
