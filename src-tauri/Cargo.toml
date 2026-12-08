@@ -53,7 +53,7 @@ tauri-plugin-clipboard-manager = "2"
 keyring = "4"
 dirs = "7"
 # SSH 隧道：纯 Rust，用 ring 后端避免 aws-lc 的 cmake/nasm 依赖
-russh = { version = "0.65", default-features = false, features = ["ring", "rsa", "flate2"] }
+russh = { version = "0.66", default-features = false, features = ["ring", "rsa", "flate2"] }
 rusqlite = { version = "0.43", features = ["bundled", "column_decltype"] }
 thiserror = "2"
 uuid = { version = "1", features = ["v4"] }
