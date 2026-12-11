@@ -1512,6 +1512,9 @@ kbd {
 .dialog {
   width: 460px;
   max-width: 94vw;
+  /* 内容超出时自己滚，否则像用户权限那种长列表会被直接裁掉 */
+  max-height: 88vh;
+  overflow-y: auto;
   background: var(--bg-2);
   border: 1px solid var(--border-strong);
   border-radius: 4px;
@@ -3582,7 +3585,9 @@ button.danger:hover:not(:disabled) {
   gap: 10px;
   flex: 1;
   min-height: 320px;
-  max-height: 56vh;
+  /* 不要设 max-height：grid item 会被内容撑高，超出部分被裁掉
+     （用户权限的 USAGE 行就是这么没的）。高度交给 .dialog 的
+     max-height: 88vh + overflow-y: auto 统一管。 */
 }
 .users-list {
   border: 1px solid var(--border);
