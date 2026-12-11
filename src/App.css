@@ -2875,6 +2875,13 @@ button.danger:hover:not(:disabled) {
   color: var(--text-strong);
   padding-bottom: 2px;
 }
+/* 标题里的图标和文字要同行：.icon 是 display:block，
+   不包一层 inline-flex 的话图标会独占一行、跑到标题上方 */
+.dialog-header > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
 .dialog-tabs {
   display: flex;
   gap: 2px;
@@ -6518,6 +6525,12 @@ textarea.fv-editor {
   height: 92vh;
   max-width: none;
   max-height: none;
+}
+
+/* 全屏对话框的内容区要撑满剩余高度，否则空状态时下面一大片空白 */
+.dialog.full > .dialog-body {
+  flex: 1 1 auto;
+  min-height: 0;
 }
 .dirty-dot {
   display: inline-block;
