@@ -42,8 +42,10 @@ export function DataGenDialog({ sessionId, db, table, columns, onClose, onDone }
   columnsRef.current = columns;
 
   useEffect(() => {
+    // 列还没加载完（对象树里表没展开过）时不要初始化：
+    // 否则 gens 会是空数组，之后列加载了也不会重来，表格永远是空的。
+    if (!columnsRef.current.length) return;
     if (initedRef.current === initKey) return;
-    initedRef.current = initKey;
     let alive = true;
     (async () => {
       try {
@@ -52,6 +54,11 @@ export function DataGenDialog({ sessionId, db, table, columns, onClose, onDone }
           datagenSuggest(sessionId, db, table).catch(() => [] as [string, string][]),
         ]);
         if (!alive) return;
+        // 标记必须放在异步成功之后。
+        // 如果提前标记，StrictMode 的双挂载会这样翻车：
+        //   mount → 标记 + 启动异步 → unmount（alive=false）→ mount（已标记，直接 return）
+        // 于是第一次的异步结果被丢弃，第二次又不跑，gens 永远是空。
+        initedRef.current = initKey;
         setKinds(ks);
         const map = new Map(sug);
         setGens(
@@ -72,7 +79,8 @@ export function DataGenDialog({ sessionId, db, table, columns, onClose, onDone }
     return () => {
       alive = false;
     };
-  }, [initKey, sessionId, db, table]);
+    // columns.length 参与依赖：列从 0 变成非 0 时要重新初始化
+  }, [initKey, sessionId, db, table, columns.length]);
 
   const spec: GenSpec = useMemo(
     () => ({ rows, columns: gens, seed }),
@@ -115,9 +123,9 @@ export function DataGenDialog({ sessionId, db, table, columns, onClose, onDone }
   }
 
   return (
-    <div className="dlg-mask" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="dlg dlg-wide" ref={ref} role="dialog" aria-label="数据生成器">
-        <div className="dlg-hd">
+    <div className="dialog-overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="dialog wide" ref={ref} role="dialog" aria-label="数据生成器">
+        <div className="dialog-header">
           <span>
             <Icon name="sparkles" /> 数据生成器 · {db}.{table}
           </span>
@@ -126,7 +134,7 @@ export function DataGenDialog({ sessionId, db, table, columns, onClose, onDone }
           </button>
         </div>
 
-        <div className="dlg-bd datagen-bd">
+        <div className="dialog-body datagen-bd">
           <div className="datagen-top">
             <label>
               生成行数
@@ -273,10 +281,10 @@ export function DataGenDialog({ sessionId, db, table, columns, onClose, onDone }
             </div>
           )}
 
-          {err && <div className="dlg-err">{err}</div>}
+          {err && <div className="dialog-msg">{err}</div>}
         </div>
 
-        <div className="dlg-ft">
+        <div className="dialog-footer">
           <span className="dim">将向 {db}.{table} 插入 {rows} 行</span>
           <div className="grow" />
           <button className="btn" onClick={onClose}>

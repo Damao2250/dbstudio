@@ -498,7 +498,7 @@ describe('ModelDialog', () => {
     modelList.mockRejectedValue(new Error('加载炸了'));
     const { container } = open();
     await waitFor(() => {
-      expect(container.querySelector('.dlg-err')?.textContent).toContain('加载炸了');
+      expect(container.querySelector('.dialog-msg')?.textContent).toContain('加载炸了');
     });
   });
 
@@ -857,7 +857,7 @@ describe('DebuggerDialog', () => {
     fireEvent.click(container.querySelector('.dbg-item')!);
     fireEvent.click(btn(container, '执行')!);
     await waitFor(() => {
-      expect(container.querySelector('.dlg-err')?.textContent).toContain('过程不存在');
+      expect(container.querySelector('.dialog-msg')?.textContent).toContain('过程不存在');
     });
   });
 
@@ -951,7 +951,7 @@ describe('DebuggerDialog', () => {
     fireEvent.click(container.querySelector('.dbg-item')!);
     fireEvent.click(btn(container, '执行')!);
     await waitFor(() => {
-      expect(container.querySelector('.dlg-err')?.textContent).toContain('未受回滚保护');
+      expect(container.querySelector('.dialog-msg')?.textContent).toContain('未受回滚保护');
     });
     expect(container.querySelector('.dbg-rb'), '不该显示已回滚').toBeFalsy();
   });

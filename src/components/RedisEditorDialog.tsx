@@ -139,9 +139,9 @@ export function RedisEditorDialog({ open, sessionId, redisKey, onClose, onSaved 
           : '无';
 
   return (
-    <div className="dlg-mask" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="dlg dlg-wide" ref={ref} role="dialog" aria-label="Redis 键编辑器">
-        <div className="dlg-hd">
+    <div className="dialog-overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="dialog wide" ref={ref} role="dialog" aria-label="Redis 键编辑器">
+        <div className="dialog-header">
           <span>
             <Icon name="key" /> Redis 键编辑器 · {redisKey}
           </span>
@@ -150,7 +150,7 @@ export function RedisEditorDialog({ open, sessionId, redisKey, onClose, onSaved 
           </button>
         </div>
 
-        <div className="dlg-bd redis-editor-bd">
+        <div className="dialog-body redis-editor-bd">
           {loading && <div className="empty-hint">加载中…</div>}
           {!loading && error && <div className="error-bar">{error}</div>}
           {!loading && snap && (
@@ -355,7 +355,7 @@ export function RedisEditorDialog({ open, sessionId, redisKey, onClose, onSaved 
           )}
         </div>
 
-        <div className="dlg-ft">
+        <div className="dialog-footer">
           <span className="dim">
             {snap?.type === 'hash' ||
             snap?.type === 'list' ||

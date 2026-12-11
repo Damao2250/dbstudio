@@ -179,9 +179,9 @@ export function MongoQueryBuilderDialog() {
   };
 
   return (
-    <div className="dlg-mask" onMouseDown={(e) => e.target === e.currentTarget && setOpen(false)}>
-      <div className="dlg dlg-wide mongo-qb" ref={ref} role="dialog" aria-label="MongoDB 查询构建器">
-        <div className="dlg-hd">
+    <div className="dialog-overlay" onMouseDown={(e) => e.target === e.currentTarget && setOpen(false)}>
+      <div className="dialog wide mongo-qb" ref={ref} role="dialog" aria-label="MongoDB 查询构建器">
+        <div className="dialog-header">
           <span>
             <Icon name="database" /> MongoDB 查询构建器
           </span>
@@ -190,7 +190,7 @@ export function MongoQueryBuilderDialog() {
           </button>
         </div>
 
-        <div className="dlg-bd mongo-qb-bd">
+        <div className="dialog-body mongo-qb-bd">
           {session.kind !== 'mongodb' ? (
             <div className="empty-hint">当前连接不是 MongoDB。</div>
           ) : (
@@ -381,7 +381,7 @@ export function MongoQueryBuilderDialog() {
           )}
         </div>
 
-        <div className="dlg-ft">
+        <div className="dialog-footer">
           <span className="dim">生成 MongoDB 原生命令，可直接在查询编辑器执行。</span>
           <div className="grow" />
           <button className="btn" onClick={() => setOpen(false)}>

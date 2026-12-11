@@ -290,7 +290,7 @@ describe('DataGenDialog', () => {
     await waitFor(() => expect(container.querySelectorAll('.datagen-row select').length).toBe(3));
     fireEvent.click(btn(container, '预览')!);
     await waitFor(() => {
-      expect(container.querySelector('.dlg-err')?.textContent).toContain('预览炸了');
+      expect(container.querySelector('.dialog-msg')?.textContent).toContain('预览炸了');
     });
   });
 
@@ -315,7 +315,7 @@ describe('DataGenDialog', () => {
     await waitFor(() => expect(container.querySelectorAll('.datagen-row select').length).toBe(3));
     fireEvent.click(btn(container, '生成并插入')!);
     await waitFor(() => {
-      expect(container.querySelector('.dlg-err')?.textContent).toContain('插入失败');
+      expect(container.querySelector('.dialog-msg')?.textContent).toContain('插入失败');
     });
     expect(onClose).not.toHaveBeenCalled();
   });
@@ -396,14 +396,14 @@ describe('DataGenDialog', () => {
   it('点遮罩关闭', async () => {
     const onClose = vi.fn();
     const { container } = open({ onClose });
-    fireEvent.mouseDown(container.querySelector('.dlg-mask')!);
+    fireEvent.mouseDown(container.querySelector('.dialog-overlay')!);
     expect(onClose).toHaveBeenCalled();
   });
 
   it('点关闭按钮关闭', async () => {
     const onClose = vi.fn();
     const { container } = open({ onClose });
-    fireEvent.click(container.querySelector('.dlg-hd .icon-btn')!);
+    fireEvent.click(container.querySelector('.dialog-header .icon-btn')!);
     expect(onClose).toHaveBeenCalled();
   });
 
@@ -479,7 +479,7 @@ describe('ProfileDialog', () => {
     dbProfile.mockRejectedValue(new Error('分析失败'));
     const { container } = open();
     await waitFor(() => {
-      expect(container.querySelector('.dlg-err')?.textContent).toContain('分析失败');
+      expect(container.querySelector('.dialog-msg')?.textContent).toContain('分析失败');
     });
   });
 
@@ -604,7 +604,7 @@ describe('SchemaAnalysisDialog', () => {
     dbAnalyze.mockRejectedValue(new Error('分析炸了'));
     const { container } = open();
     await waitFor(() => {
-      expect(container.querySelector('.dlg-err')?.textContent).toContain('分析炸了');
+      expect(container.querySelector('.dialog-msg')?.textContent).toContain('分析炸了');
     });
   });
 
@@ -676,7 +676,7 @@ describe('RoleDialog', () => {
     fireEvent.change(inp, { target: { value: 'x' } });
     fireEvent.click(btn(container, '创建')!);
     await waitFor(() => {
-      expect(container.querySelector('.dlg-err')?.textContent).toContain('创建失败');
+      expect(container.querySelector('.dialog-msg')?.textContent).toContain('创建失败');
     });
   });
 
@@ -743,7 +743,7 @@ describe('RoleDialog', () => {
     fireEvent.change(sel, { target: { value: 'bob' } });
     fireEvent.click(btn(container, '授予')!);
     await waitFor(() => {
-      expect(container.querySelector('.dlg-err')?.textContent).toContain('授予失败');
+      expect(container.querySelector('.dialog-msg')?.textContent).toContain('授予失败');
     });
   });
 

@@ -200,9 +200,9 @@ export function DebuggerDialog({ db, onClose }: Props) {
     : session?.kind === 'postgres' || session?.kind === 'gauss';
 
   return (
-    <div className="dlg-mask" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="dlg dlg-full" ref={ref} role="dialog" aria-label="调试器">
-        <div className="dlg-hd">
+    <div className="dialog-overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="dialog full" ref={ref} role="dialog" aria-label="调试器">
+        <div className="dialog-header">
           <span>
             <Icon name="play" /> 调试器 · {db}
           </span>
@@ -211,7 +211,7 @@ export function DebuggerDialog({ db, onClose }: Props) {
           </button>
         </div>
 
-        <div className="dlg-bd dbg-bd">
+        <div className="dialog-body dbg-bd">
           <div className="dbg-side">
             <div className="dbg-side-hd">例程（{routines.length}）</div>
             <input
@@ -346,7 +346,7 @@ export function DebuggerDialog({ db, onClose }: Props) {
                   </button>
                 </div>
 
-                {err && <div className="dlg-err">{err}</div>}
+                {err && <div className="dialog-msg">{err}</div>}
 
                 {sel.body && (
                   <div className="dbg-body">
@@ -529,7 +529,7 @@ export function DebuggerDialog({ db, onClose }: Props) {
           </div>
         </div>
 
-        <div className="dlg-ft">
+        <div className="dialog-footer">
           <span className="dim">
             逐条执行过程体语句，观察中间结果；默认全程回滚，不改真实数据
           </span>

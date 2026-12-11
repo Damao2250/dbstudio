@@ -100,9 +100,9 @@ export function RoleDialog({ sessionId, onClose }: Props) {
   }
 
   return (
-    <div className="dlg-mask" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="dlg dlg-wide" ref={ref} role="dialog" aria-label="角色管理">
-        <div className="dlg-hd">
+    <div className="dialog-overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="dialog wide" ref={ref} role="dialog" aria-label="角色管理">
+        <div className="dialog-header">
           <span>
             <Icon name="users" /> 角色管理
           </span>
@@ -111,9 +111,9 @@ export function RoleDialog({ sessionId, onClose }: Props) {
           </button>
         </div>
 
-        <div className="dlg-bd role-bd">
+        <div className="dialog-body role-bd">
           {busy && <div className="dim">加载中…</div>}
-          {err && <div className="dlg-err">{err}</div>}
+          {err && <div className="dialog-msg">{err}</div>}
 
           <div className="role-layout">
             <div className="role-list">
@@ -204,7 +204,7 @@ export function RoleDialog({ sessionId, onClose }: Props) {
           </div>
         </div>
 
-        <div className="dlg-ft">
+        <div className="dialog-footer">
           <span className="dim">角色把一组权限打包，授予用户后统一管理</span>
           <div className="grow" />
           <button className="btn primary" onClick={onClose}>

@@ -66,9 +66,9 @@ export function SchemaAnalysisDialog({ sessionId, db, onClose }: Props) {
   }, [res, filter, q]);
 
   return (
-    <div className="dlg-mask" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="dlg dlg-wide" ref={ref} role="dialog" aria-label="模式分析">
-        <div className="dlg-hd">
+    <div className="dialog-overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="dialog wide" ref={ref} role="dialog" aria-label="模式分析">
+        <div className="dialog-header">
           <span>
             <Icon name="shield" /> 模式分析 · {db}
           </span>
@@ -77,9 +77,9 @@ export function SchemaAnalysisDialog({ sessionId, db, onClose }: Props) {
           </button>
         </div>
 
-        <div className="dlg-bd sa-bd">
+        <div className="dialog-body sa-bd">
           {busy && <div className="dim">正在分析库结构…</div>}
-          {err && <div className="dlg-err">{err}</div>}
+          {err && <div className="dialog-msg">{err}</div>}
 
           {res && (
             <>
@@ -160,7 +160,7 @@ export function SchemaAnalysisDialog({ sessionId, db, onClose }: Props) {
           )}
         </div>
 
-        <div className="dlg-ft">
+        <div className="dialog-footer">
           <span className="dim">
             {SEV_ORDER.map((s) => SEV_LABEL[s]).join(' / ')} 三档，只读分析不改结构
           </span>

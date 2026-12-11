@@ -180,9 +180,9 @@ export function ModelDialog({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <div className="dlg-mask" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="dlg dlg-full" ref={ref} role="dialog" aria-label="数据模型器">
-        <div className="dlg-hd">
+    <div className="dialog-overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="dialog full" ref={ref} role="dialog" aria-label="数据模型器">
+        <div className="dialog-header">
           <span>
             <Icon name="er" /> 数据模型器
             {dirty && <em className="dirty-dot" title="有未保存的改动" />}
@@ -192,7 +192,7 @@ export function ModelDialog({ onClose }: { onClose: () => void }) {
           </button>
         </div>
 
-        <div className="dlg-bd model-bd">
+        <div className="dialog-body model-bd">
           <div className="model-side">
             <div className="model-side-hd">模型（{docs.length}）</div>
             <div className="model-side-list">
@@ -348,7 +348,7 @@ export function ModelDialog({ onClose }: { onClose: () => void }) {
               )}
             </div>
 
-            {err && <div className="dlg-err">{err}</div>}
+            {err && <div className="dialog-msg">{err}</div>}
 
             {!cur && <div className="dim model-empty">选择左侧模型，或从数据库生成一个</div>}
 
@@ -470,7 +470,7 @@ export function ModelDialog({ onClose }: { onClose: () => void }) {
           </div>
         </div>
 
-        <div className="dlg-ft">
+        <div className="dialog-footer">
           <span className="dim">
             {cur
               ? `${cur.tables.length} 张表 · ${cur.relations.length} 条关系 · ${
@@ -635,15 +635,15 @@ function ModelDictDialog({ doc, onClose }: { doc: ModelDoc; onClose: () => void 
     toast(`已保存到 ${p}`, 'success');
   };
   return (
-    <div className="dlg-mask" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="dlg model-dict" ref={ref} role="dialog" aria-label="模型数据字典">
-        <div className="dlg-hd">
+    <div className="dialog-overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="dialog model-dict" ref={ref} role="dialog" aria-label="模型数据字典">
+        <div className="dialog-header">
           <span>模型数据字典</span>
           <button className="icon-btn" onClick={onClose}>
             <Icon name="close" />
           </button>
         </div>
-        <div className="dlg-bd">
+        <div className="dialog-body">
           <div className="model-diff-toolbar">
             <button className={tab === 'md' ? 'active' : ''} onClick={() => setTab('md')}>
               Markdown
@@ -664,7 +664,7 @@ function ModelDictDialog({ doc, onClose }: { doc: ModelDoc; onClose: () => void 
           </div>
           <pre className="model-dict-pre">{text}</pre>
         </div>
-        <div className="dlg-ft">
+        <div className="dialog-footer">
           <span className="dim">{doc.tables.length} 张表</span>
           <div className="grow" />
           <button className="btn" onClick={onClose}>
@@ -683,15 +683,15 @@ function ModelObjectsDialog({ doc, onClose }: { doc: ModelDoc; onClose: () => vo
   const functions = doc.functions ?? [];
   const collections = doc.collections ?? [];
   return (
-    <div className="dlg-mask" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="dlg model-objects" ref={ref} role="dialog" aria-label="模型对象">
-        <div className="dlg-hd">
+    <div className="dialog-overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="dialog model-objects" ref={ref} role="dialog" aria-label="模型对象">
+        <div className="dialog-header">
           <span>模型对象</span>
           <button className="icon-btn" onClick={onClose}>
             <Icon name="close" />
           </button>
         </div>
-        <div className="dlg-bd">
+        <div className="dialog-body">
           <div className="model-obj-group">
             <div className="model-obj-title">视图（{views.length}）</div>
             {views.length === 0 && <div className="dim">没有视图</div>}
@@ -723,7 +723,7 @@ function ModelObjectsDialog({ doc, onClose }: { doc: ModelDoc; onClose: () => vo
             ))}
           </div>
         </div>
-        <div className="dlg-ft">
+        <div className="dialog-footer">
           <span className="dim">对象随模型一起保存</span>
           <div className="grow" />
           <button className="btn" onClick={onClose}>
@@ -793,7 +793,7 @@ function ModelCompareDialog({
               {busy ? '比较中…' : '开始比较'}
             </button>
           </div>
-          {err && <div className="dlg-err">{err}</div>}
+          {err && <div className="dialog-msg">{err}</div>}
           {diff && (
             <>
               <div className="model-diff-summary">
@@ -908,7 +908,7 @@ function ModelConvertDialog({
               ))}
             </select>
           </label>
-          {err && <div className="dlg-err">{err}</div>}
+          {err && <div className="dialog-msg">{err}</div>}
         </div>
         <div className="dialog-footer">
           <span className="spacer" />
@@ -983,7 +983,7 @@ function ModelSqlDialog({ current, onClose }: { current: ModelDoc; onClose: () =
               <Icon name="copy" /> 复制
             </button>
           </div>
-          {err && <div className="dlg-err">{err}</div>}
+          {err && <div className="dialog-msg">{err}</div>}
           <pre className="model-sql-pre">{busy ? '生成中…' : sql}</pre>
         </div>
         <div className="dialog-footer">

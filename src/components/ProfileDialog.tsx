@@ -136,9 +136,9 @@ export function ProfileDialog({ sessionId, db, table, onClose }: Props) {
   }, [sessionId, db, table]);
 
   return (
-    <div className="dlg-mask" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="dlg dlg-wide" ref={ref} role="dialog" aria-label="数据分析">
-        <div className="dlg-hd">
+    <div className="dialog-overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="dialog wide" ref={ref} role="dialog" aria-label="数据分析">
+        <div className="dialog-header">
           <span>
             <Icon name="chart" /> 数据分析 · {db}.{table}
           </span>
@@ -147,9 +147,9 @@ export function ProfileDialog({ sessionId, db, table, onClose }: Props) {
           </button>
         </div>
 
-        <div className="dlg-bd prof-bd">
+        <div className="dialog-body prof-bd">
           {busy && <div className="dim">正在分析…（大表可能较慢）</div>}
-          {err && <div className="dlg-err">{err}</div>}
+          {err && <div className="dialog-msg">{err}</div>}
 
           {res && (
             <>
@@ -189,7 +189,7 @@ export function ProfileDialog({ sessionId, db, table, onClose }: Props) {
           )}
         </div>
 
-        <div className="dlg-ft">
+        <div className="dialog-footer">
           <span className="dim">点击列名展开值分布</span>
           <div className="grow" />
           <button className="btn primary" onClick={onClose}>

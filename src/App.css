@@ -6513,7 +6513,7 @@ textarea.fv-editor {
    ================================================================ */
 
 /* 全屏对话框（模型器 / BI / 调试器共用） */
-.dlg.dlg-full {
+.dialog.full {
   width: 94vw;
   height: 92vh;
   max-width: none;
@@ -7853,14 +7853,14 @@ textarea.fv-editor {
   .bi-toolbar,
   .bi-card-hd button,
   .bi-resize,
-  .dlg-ft,
-  .dlg-hd button,
+  .dialog-footer,
+  .dialog-header button,
   .bi-add,
   .bi-interval {
     display: none !important;
   }
-  .dlg-mask,
-  .dlg {
+  .dialog-overlay,
+  .dialog {
     position: static !important;
     background: #fff !important;
     color: #000 !important;
@@ -7935,7 +7935,7 @@ textarea.fv-editor {
   width: min(860px, 94vw);
   height: min(680px, 88vh);
 }
-.model-dict .dlg-bd {
+.model-dict .dialog-body {
   display: flex;
   flex-direction: column;
   min-height: 0;

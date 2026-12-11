@@ -62,16 +62,16 @@ export function OracleDataPumpDialog({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <div className="dlg-mask" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="dlg oracle-dp" ref={ref} role="dialog" aria-label="Oracle 数据泵">
-        <div className="dlg-hd">
+    <div className="dialog-overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="dialog oracle-dp" ref={ref} role="dialog" aria-label="Oracle 数据泵">
+        <div className="dialog-header">
           <span>Oracle 数据泵</span>
           <button className="icon-btn" onClick={onClose}>
             <Icon name="close" />
           </button>
         </div>
-        <div className="dlg-bd">
-          {error && <div className="dlg-err">{error}</div>}
+        <div className="dialog-body">
+          {error && <div className="dialog-msg">{error}</div>}
           <div className="form-grid">
             <label>
               模式
@@ -137,7 +137,7 @@ export function OracleDataPumpDialog({ onClose }: { onClose: () => void }) {
             </div>
           )}
         </div>
-        <div className="dlg-ft">
+        <div className="dialog-footer">
           <span className="dim">{session?.kind ?? ''}</span>
           <div className="grow" />
           <button className="btn" onClick={onClose} disabled={busy}>

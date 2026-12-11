@@ -933,15 +933,15 @@ function DashboardControlsDialog({
   const patch = (i: number, p: Partial<DashboardControl>) =>
     setRows((r) => r.map((x, j) => (j === i ? { ...x, ...p } : x)));
   return (
-    <div className="dlg-mask" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="dlg bi-controls-dlg" ref={ref} role="dialog" aria-label="仪表板控件">
-        <div className="dlg-hd">
+    <div className="dialog-overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="dialog bi-controls-dlg" ref={ref} role="dialog" aria-label="仪表板控件">
+        <div className="dialog-header">
           <span>仪表板控件</span>
           <button className="icon-btn" onClick={onClose}>
             <Icon name="close" />
           </button>
         </div>
-        <div className="dlg-bd">
+        <div className="dialog-body">
           <div className="opt-note">
             在卡片 SQL 里写 <code>:name</code>，控件值会自动替换。数字原样替换，文本按 SQL 字面量转义。
           </div>
@@ -1005,7 +1005,7 @@ function DashboardControlsDialog({
             <Icon name="plus" /> 添加控件
           </button>
         </div>
-        <div className="dlg-ft">
+        <div className="dialog-footer">
           <span className="dim">{rows.length} 个控件</span>
           <div className="grow" />
           <button className="btn" onClick={onClose}>
@@ -1039,15 +1039,15 @@ function WidgetEditor({
 }) {
   const ref = useDialogKeys(onClose);
   return (
-    <div className="dlg-mask" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="dlg" ref={ref} role="dialog" aria-label="编辑卡片">
-        <div className="dlg-hd">
+    <div className="dialog-overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="dialog" ref={ref} role="dialog" aria-label="编辑卡片">
+        <div className="dialog-header">
           <span>编辑卡片</span>
           <button className="icon-btn" onClick={onClose}>
             <Icon name="close" />
           </button>
         </div>
-        <div className="dlg-bd bi-edit">
+        <div className="dialog-body bi-edit">
           <label>
             标题
             <input value={w.title} onChange={(e) => onChange({ title: e.target.value })} />
@@ -1188,7 +1188,7 @@ function WidgetEditor({
             </label>
           </div>
         </div>
-        <div className="dlg-ft">
+        <div className="dialog-footer">
           <div className="grow" />
           <button className="btn primary" onClick={onClose}>
             完成
@@ -1464,9 +1464,9 @@ export function DashboardDialog({ onClose }: { onClose: () => void }) {
   const editTarget = cur?.widgets.find((w) => w.id === editing) ?? null;
 
   return (
-    <div className="dlg-mask" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="dlg dlg-full" ref={ref} role="dialog" aria-label="BI 工作区">
-        <div className="dlg-hd">
+    <div className="dialog-overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="dialog full" ref={ref} role="dialog" aria-label="BI 工作区">
+        <div className="dialog-header">
           <span>
             <Icon name="chart" /> BI 工作区
             {dirty && <em className="dirty-dot" title="有未保存的改动" />}
@@ -1476,7 +1476,7 @@ export function DashboardDialog({ onClose }: { onClose: () => void }) {
           </button>
         </div>
 
-        <div className="dlg-bd bi-bd">
+        <div className="dialog-body bi-bd">
           <div className="bi-side">
             <div className="bi-side-hd">
               仪表板（{docs.length}）
@@ -1605,8 +1605,8 @@ export function DashboardDialog({ onClose }: { onClose: () => void }) {
                   </button>
                 </div>
 
-                {err && <div className="dlg-err">{err}</div>}
-                {!session && <div className="dlg-err">未连接数据库，图表无法取数</div>}
+                {err && <div className="dialog-msg">{err}</div>}
+                {!session && <div className="dialog-msg">未连接数据库，图表无法取数</div>}
 
                 {(cur.controls?.length ?? 0) > 0 && (
                   <div className="bi-controls">
@@ -1717,7 +1717,7 @@ export function DashboardDialog({ onClose }: { onClose: () => void }) {
           </div>
         </div>
 
-        <div className="dlg-ft">
+        <div className="dialog-footer">
           <span className="dim">
             {cur ? `${cur.widgets.length} 张卡片` : '未选择仪表板'}
             {cur?.refresh === 'interval' ? ` · 每 ${cur.interval_secs ?? 60} 秒刷新` : ''}
