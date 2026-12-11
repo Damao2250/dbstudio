@@ -992,6 +992,13 @@ export const useApp = create<AppStore>((set, get) => ({
         return;
       }
     }
+    const st = get();
+    // 新标签要带一个默认库，否则 QueryView 里的 schemaDb 为空，
+    // 表名 / 列名补全拿不到任何数据（只剩关键字）。
+    // 注意用 || 而不是 ??：session.database 可能是空字符串，
+    // ?? 只跳过 null/undefined，空字符串会直接穿透。
+    const defaultDb =
+      st.session?.database || st.expandedDbs[0] || st.databases[0] || undefined;
     const tab: Tab = {
       id: newId(),
       kind: 'query',
@@ -1004,6 +1011,7 @@ export const useApp = create<AppStore>((set, get) => ({
       status: '',
       error: null,
       connId: get().activeConnId ?? undefined,
+      db: defaultDb,
       // 新建标签的初始内容视为「已保存」，只有用户改动后才算脏
       savedSql: sql,
     };

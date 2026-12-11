@@ -24,6 +24,7 @@ export function QueryView({ tab }: { tab: Tab }) {
   const openPlanTab = useApp((s) => s.openPlanTab);
   const setAiOpen = useApp((s) => s.setAiOpen);
   const schemaCache = useApp((s) => s.schemaCache);
+  const databases = useApp((s) => s.databases);
   const schemaCacheByConn = useApp((s) => s.schemaCacheByConn);
   const loadSchema = useApp((s) => s.loadSchema);
   const resolvedTheme = useApp((s) => s.resolvedTheme);
@@ -61,8 +62,9 @@ export function QueryView({ tab }: { tab: Tab }) {
   // 否则在 A 连接写的 SQL 切到 B 连接后会用错方言。
   const tabSession = tab.connId ? (sessions[tab.connId] ?? session) : session;
   const kind = tabSession?.kind ?? 'mysql';
-  // 补全用的库：优先当前标签的库，其次连接默认库
-  const schemaDb = tab.db ?? tabSession?.database ?? '';
+  // 补全用的库：优先当前标签的库，其次连接默认库，最后对象树里的第一个库。
+  // 用 || 而不是 ??：这几个值可能是空字符串，?? 不会跳过空字符串。
+  const schemaDb = tab.db || tabSession?.database || databases[0] || '';
   const connId = tab.connId ?? tabSession?.session_id ?? null;
   const activeConnId = session?.session_id ?? null;
   const effectiveConn = connId ?? activeConnId;

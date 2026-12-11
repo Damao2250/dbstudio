@@ -851,8 +851,20 @@ describe('QueryView', () => {
   });
 
   it('无库时不加载 schema', () => {
-    useApp.setState({ session: { session_id: 's1', kind: 'mysql', version: '8', database: '' } });
+    useApp.setState({
+      session: { session_id: 's1', kind: 'mysql', version: '8', database: '' },
+      databases: [],
+    });
     render(createElement(QueryView, { tab: mkQueryTab() }));
     expect(useApp.getState().loadSchema).not.toHaveBeenCalled();
+  });
+
+  it('标签没带库时回退到对象树第一个库（否则补全没数据）', () => {
+    useApp.setState({
+      session: { session_id: 's1', kind: 'mysql', version: '8', database: '' },
+      databases: ['shop', 'other'],
+    });
+    render(createElement(QueryView, { tab: mkQueryTab() }));
+    expect(useApp.getState().loadSchema).toHaveBeenCalledWith('shop');
   });
 });

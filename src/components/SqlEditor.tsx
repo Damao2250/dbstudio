@@ -26,12 +26,14 @@ import {
   indentOnInput,
   syntaxHighlighting,
   defaultHighlightStyle,
+
 } from '@codemirror/language';
 import {
   autocompletion,
   closeBrackets,
   closeBracketsKeymap,
   completionKeymap,
+  type Completion,
   type CompletionContext,
   type CompletionResult,
 } from '@codemirror/autocomplete';
@@ -94,6 +96,39 @@ function redisCompletion(ctx: CompletionContext): CompletionResult | null {
   };
 }
 
+/**
+ * 补 lang-sql 的短板：`SELECT |` 还没有 FROM 子句时，lang-sql 不知道是哪张表，
+ * 列名补全不会出现。这里在这种情况下把所有表的列都列出来。
+ *
+ * 表名补全不在这里做 —— lang-sql 的 `sql({ schema })` 已经处理得很好，
+ * 重复提供会出现两个同名候选。
+ */
+function makeColumnCompletion(getSchema: () => Record<string, string[]> | undefined) {
+  return (ctx: CompletionContext): CompletionResult | null => {
+    const sc = getSchema();
+    if (!sc || Object.keys(sc).length === 0) return null;
+    const word = ctx.matchBefore(/[\w$`]*/);
+    if (!word) return null;
+    if (word.from === word.to && !ctx.explicit) return null;
+
+    const before = ctx.state.sliceDoc(Math.max(0, word.from - 160), word.from);
+    // 只在 SELECT 之后、且当前语句还没有 FROM 时补充
+    if (!/\bSELECT\s+[\w`,\s.]*$/i.test(before)) return null;
+    if (/\bFROM\b/i.test(before)) return null;
+
+    const seen = new Set<string>();
+    const options: Completion[] = [];
+    for (const [t, cols] of Object.entries(sc)) {
+      for (const c of cols) {
+        if (seen.has(c)) continue;
+        seen.add(c);
+        options.push({ label: c, type: 'property', detail: t });
+      }
+    }
+    return options.length > 0 ? { from: word.from, options } : null;
+  };
+}
+
 export function SqlEditor({ value, onChange, onRun, kind, schema, dark = true, handleRef }: Props) {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const viewRef = useRef<EditorView | null>(null);
@@ -101,6 +136,14 @@ export function SqlEditor({ value, onChange, onRun, kind, schema, dark = true, h
   const changeRef = useRef(onChange);
   runRef.current = onRun;
   changeRef.current = onChange;
+  // 补全源要读最新的 schema，但不能把 schema 放进 extensions 依赖
+  // （否则每次 schema 更新都会重建编辑器，光标和撤销历史全丢）
+  const schemaRef = useRef(schema);
+  schemaRef.current = schema;
+  const columnCompletion = useMemo(
+    () => makeColumnCompletion(() => schemaRef.current),
+    [],
+  );
 
   useEffect(() => {
     if (!hostRef.current) return;
@@ -171,6 +214,8 @@ export function SqlEditor({ value, onChange, onRun, kind, schema, dark = true, h
           themeCompartment.of(dark ? darkExt : lightExt),
           fontCompartment.of(fontExt(useApp.getState().settings.editorFontSize)),
           dialectCompartment.of(sql({ dialect: MySQL })),
+          // SELECT 后（还没 FROM）的列名补全
+          EditorState.languageData.of(() => [{ autocomplete: columnCompletion }]),
           EditorView.updateListener.of((u) => {
             if (u.docChanged) changeRef.current(u.state.doc.toString());
           }),
