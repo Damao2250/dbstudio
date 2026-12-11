@@ -27,10 +27,7 @@ export function StatusIndicator({ connected, kind, count = 0 }: StatusIndicatorP
             )}
           </>
         ) : (
-          <>
-            <Icon name="close" size={12} />
-            <span className="status-indicator__text">未连接</span>
-          </>
+          <span className="status-indicator__text">未连接</span>
         )}
       </div>
     </div>

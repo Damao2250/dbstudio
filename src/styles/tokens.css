@@ -173,6 +173,31 @@
     'Ubuntu', system-ui, sans-serif;
   --font-mono: ui-monospace, 'SF Mono', 'Cascadia Mono', 'JetBrains Mono', Consolas,
     'DejaVu Sans Mono', 'Liberation Mono', Menlo, monospace;
+
+  /* ---- 旧变量名别名 ----
+   *
+   * App.css / ui.css 里有一批早期命名的变量（--fg / --bg-head / --sel …），
+   * 从未在任何地方定义过，导致 var() 全部失效：浅色下靠浏览器默认值勉强能看，
+   * 深色下直接变成黑字黑底。这里统一映射到上面已定义的设计令牌，
+   * 两套主题都能正确解析。 */
+  --fg: var(--text);
+  --fg-dim: var(--text-dim);
+  --mono: var(--font-mono);
+  --bg-1: var(--bg-2);
+  --bg-soft: var(--bg-3);
+  --bg-head: var(--head-top);
+  --sel: var(--row-sel);
+  --sel-fg: var(--ui-text-inverse);
+  --tab-color: var(--text-dim);
+  --conn-color: var(--accent);
+  --danger: var(--err);
+  --h-control: var(--ui-control-md);
+  --ui-bg-pressed: var(--bg-pressed);
+  --ui-scroll-thumb: var(--scroll-thumb);
+  --ui-scroll-thumb-hover: var(--scroll-thumb-hover);
+  /* 这两个由 JS 写入（settings.ts / ResultGrid.tsx），这里只给兜底值 */
+  --grid-row-h: 30px;
+  --grid-zoom: 1;
 }
 
 /* ---- 浅色主题：与深色同等完整度 ---- */
