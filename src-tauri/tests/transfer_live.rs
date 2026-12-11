@@ -107,6 +107,7 @@ fn table_spec(name: &str) -> TableSpec {
             },
         ],
         indexes: vec![],
+        foreign_keys: vec![],
         comment: None,
         engine: None,
         charset: None,

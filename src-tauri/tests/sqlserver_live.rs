@@ -111,6 +111,7 @@ async fn sqlserver_end_to_end() {
             primary: false,
             dropped: false,
         }],
+        foreign_keys: vec![],
         comment: None,
         engine: None,
         charset: None,

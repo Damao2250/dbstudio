@@ -53,6 +53,8 @@ pub fn export(
 
     match format {
         ExportFormat::Csv => {
+            // UTF-8 BOM：Excel 直接双击打开时中文不乱码
+            w.write_all(b"\xEF\xBB\xBF")?;
             writeln!(
                 w,
                 "{}",

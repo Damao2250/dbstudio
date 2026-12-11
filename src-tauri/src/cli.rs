@@ -631,14 +631,29 @@ fn emit(a: &CliArgs, headers: &[String], rows: &[Vec<String>]) -> i32 {
 }
 
 fn write_out(a: &CliArgs, text: &str) -> i32 {
+    // CSV 写文件时加 UTF-8 BOM，Excel 双击打开中文不乱码
+    let fmt = a.flags.get("format").map(|s| s.as_str()).unwrap_or("table");
+    let with_bom = fmt == "csv" && a.flags.contains_key("out");
     match a.flags.get("out") {
-        Some(p) => match std::fs::write(Path::new(p), text) {
-            Ok(()) => {
-                eprintln!("已写入 {p}");
-                0
+        Some(p) => {
+            let path = Path::new(p);
+            let res = if with_bom {
+                use std::io::Write;
+                std::fs::File::create(path).and_then(|mut f| {
+                    f.write_all(b"\xEF\xBB\xBF")?;
+                    f.write_all(text.as_bytes())
+                })
+            } else {
+                std::fs::write(path, text)
+            };
+            match res {
+                Ok(()) => {
+                    eprintln!("已写入 {p}");
+                    0
+                }
+                Err(e) => fail(format!("写不了 {p}: {e}")),
             }
-            Err(e) => fail(format!("写不了 {p}: {e}")),
-        },
+        }
         None => {
             print!("{text}");
             0

@@ -66,6 +66,7 @@ async fn sqlite_end_to_end() {
             },
         ],
         indexes: vec![],
+        foreign_keys: vec![],
         comment: None,
         engine: None,
         charset: None,
@@ -228,4 +229,121 @@ async fn sqlite_cancel_interrupts_long_query() {
         .expect("join");
     assert!(res.is_err(), "查询应该被中断");
     conn.close().await;
+}
+
+/// SQLite 外键：建表带外键 → 回读 → 验证约束真的生效（插入孤儿行应失败）。
+#[tokio::test]
+async fn sqlite_foreign_key_enforced() {
+    use dbstudio_lib::driver::dialect::ForeignKeySpec;
+
+    let path = std::env::temp_dir().join("dbstudio_fk_it.db");
+    let _ = std::fs::remove_file(&path);
+    let p = path.to_string_lossy().to_string();
+
+    let driver = driver_for(DbKind::Sqlite).unwrap();
+    let conn = driver.connect(&cfg(&p)).await.expect("connect");
+    let d = conn.dialect();
+
+    // SQLite 默认不启用外键约束，需要 PRAGMA
+    let _ = conn.exec("PRAGMA foreign_keys = ON").await;
+
+    let parent = TableSpec {
+        name: "parent".into(),
+        columns: vec![ColumnSpec {
+            name: "id".into(),
+            type_name: "INTEGER".into(),
+            nullable: false,
+            default: None,
+            auto_increment: true,
+            primary: true,
+            comment: None,
+            original_name: None,
+            dropped: false,
+        }],
+        indexes: vec![],
+        foreign_keys: vec![],
+        comment: None,
+        engine: None,
+        charset: None,
+    };
+    for sql in d.create_table("main", &parent) {
+        conn.exec(&sql).await.expect("create parent");
+    }
+
+    let child = TableSpec {
+        name: "child".into(),
+        columns: vec![
+            ColumnSpec {
+                name: "id".into(),
+                type_name: "INTEGER".into(),
+                nullable: false,
+                default: None,
+                auto_increment: true,
+                primary: true,
+                comment: None,
+                original_name: None,
+                dropped: false,
+            },
+            ColumnSpec {
+                name: "pid".into(),
+                type_name: "INTEGER".into(),
+                nullable: true,
+                default: None,
+                auto_increment: false,
+                primary: false,
+                comment: None,
+                original_name: None,
+                dropped: false,
+            },
+        ],
+        indexes: vec![],
+        foreign_keys: vec![ForeignKeySpec {
+            name: "fk_child_parent".into(),
+            column: "pid".into(),
+            ref_table: "parent".into(),
+            ref_column: "id".into(),
+            on_delete: Some("CASCADE".into()),
+            on_update: None,
+            dropped: false,
+        }],
+        comment: None,
+        engine: None,
+        charset: None,
+    };
+    for sql in d.create_table("main", &child) {
+        conn.exec(&sql).await.expect("create child with fk");
+    }
+
+    // 回读：外键确实存在。
+    // 注意：SQLite 不保存外键约束名（PRAGMA foreign_key_list 不返回 name），
+    // 驱动层用 fk_{table}_{序号} 伪造，所以这里只校验列和引用关系。
+    let fks = conn.list_foreign_keys("main").await.expect("list fks");
+    let fk = fks
+        .iter()
+        .find(|f| f.table == "child" && f.column == "pid")
+        .expect("外键没建出来");
+    assert_eq!(fk.ref_table, "parent");
+    assert_eq!(fk.ref_column, "id");
+
+    // 约束真的生效：插入不存在的 pid 应该失败
+    let bad = conn
+        .exec("INSERT INTO child (pid) VALUES (999)")
+        .await;
+    assert!(bad.is_err(), "外键约束没生效：孤儿行插入成功了");
+
+    // 合法插入 + 级联删除
+    conn.exec("INSERT INTO parent (id) VALUES (1)").await.expect("insert parent");
+    conn.exec("INSERT INTO child (pid) VALUES (1)").await.expect("insert child");
+    conn.exec("DELETE FROM parent WHERE id = 1").await.expect("delete parent");
+    let (_, rows) = conn
+        .query_rows("SELECT COUNT(*) FROM child", 1)
+        .await
+        .expect("count child");
+    assert_eq!(
+        rows[0][0].as_text().as_deref(),
+        Some("0"),
+        "ON DELETE CASCADE 没生效"
+    );
+
+    let _ = std::fs::remove_file(&path);
 }

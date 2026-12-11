@@ -80,6 +80,7 @@ async fn string_default_survives_roundtrip() {
             })
             .collect(),
         indexes: vec![],
+        foreign_keys: vec![],
         comment: None,
         engine: None,
         charset: None,

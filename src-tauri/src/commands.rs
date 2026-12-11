@@ -1275,6 +1275,9 @@ pub async fn data_page(
     offset: Option<u64>,
     order_by: Option<String>,
     filter: Option<String>,
+    // 是否统计总行数。翻页 / 排序时传 false 复用前端已有的 total，
+    // 避免对大表反复执行 COUNT(*)。
+    with_total: Option<bool>,
 ) -> Result<DataPage> {
     let conn = state.sessions.get(&session_id)?;
     let d = conn.dialect();
@@ -1289,15 +1292,18 @@ pub async fn data_page(
         filter.as_deref(),
     );
     let (columns, rows) = conn.query_rows(&sql, limit).await?;
-    let total = conn
-        .query_rows(&d.count_sql(&database, &table, filter.as_deref()), 1)
-        .await
-        .ok()
-        .and_then(|(_, r)| {
-            r.first()
-                .and_then(|row| row.first().and_then(|v| v.as_text()))
-        })
-        .and_then(|s| s.parse::<u64>().ok());
+    let total = if with_total.unwrap_or(true) {
+        conn.query_rows(&d.count_sql(&database, &table, filter.as_deref()), 1)
+            .await
+            .ok()
+            .and_then(|(_, r)| {
+                r.first()
+                    .and_then(|row| row.first().and_then(|v| v.as_text()))
+            })
+            .and_then(|s| s.parse::<u64>().ok())
+    } else {
+        None
+    };
     Ok(DataPage {
         columns,
         rows,

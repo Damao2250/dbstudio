@@ -14,7 +14,7 @@ use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 
-use crate::driver::dialect::{ColumnSpec, IndexSpec, TableSpec};
+use crate::driver::dialect::{ColumnSpec, ForeignKeySpec, IndexSpec, TableSpec};
 use crate::driver::{ColumnInfo, Connection, DbKind, ForeignKeyInfo, IndexInfo, TableInfo};
 use crate::error::Result;
 
@@ -561,7 +561,6 @@ fn generate_statements(
 }
 
 fn to_table_spec(t: &TableModel, with_fk: bool) -> TableSpec {
-    let _ = with_fk;
     // 主键列：从 PRIMARY 索引反推（create_table 只认列上的 primary 标记）
     let pk_cols: Vec<String> = t
         .indexes
@@ -598,6 +597,22 @@ fn to_table_spec(t: &TableModel, with_fk: bool) -> TableSpec {
                 dropped: false,
             })
             .collect(),
+        foreign_keys: if with_fk {
+            t.foreign_keys
+                .iter()
+                .map(|f| ForeignKeySpec {
+                    name: f.name.clone(),
+                    column: f.column.clone(),
+                    ref_table: f.ref_table.clone(),
+                    ref_column: f.ref_column.clone(),
+                    on_delete: None,
+                    on_update: None,
+                    dropped: false,
+                })
+                .collect()
+        } else {
+            vec![]
+        },
         comment: None,
         engine: None,
         charset: None,

@@ -53,6 +53,7 @@ fn spec(name: &str, columns: Vec<ColumnSpec>) -> TableSpec {
         name: name.into(),
         columns,
         indexes: vec![],
+        foreign_keys: vec![],
         comment: None,
         engine: None,
         charset: None,

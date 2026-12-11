@@ -97,6 +97,7 @@ async fn mysql_end_to_end() {
             primary: false,
             dropped: false,
         }],
+        foreign_keys: vec![],
         comment: Some("集成测试表".into()),
         engine: None,
         charset: None,
@@ -329,5 +330,143 @@ async fn mysql_debug_inout_and_out_params() {
         .await;
     let _ = conn
         .exec("DROP TABLE IF EXISTS `damao-test`.`_dbstudio_inout_t`")
+        .await;
+}
+
+/// 表设计器的外键 DDL：生成 → 在真实 MySQL 执行 → 回读验证。
+#[tokio::test]
+async fn mysql_table_designer_foreign_key_roundtrip() {
+    use dbstudio_lib::driver::dialect::ForeignKeySpec;
+
+    let driver = driver_for(DbKind::Mysql).unwrap();
+    let conn = match driver.connect(&cfg()).await {
+        Ok(c) => c,
+        Err(e) => {
+            eprintln!("跳过：MySQL 不可用 ({e})");
+            return;
+        }
+    };
+    let d = conn.dialect();
+    let db = "damao-test";
+
+    let _ = conn
+        .exec("DROP TABLE IF EXISTS `damao-test`.`_fk_child`")
+        .await;
+    let _ = conn
+        .exec("DROP TABLE IF EXISTS `damao-test`.`_fk_parent`")
+        .await;
+
+    let parent = TableSpec {
+        name: "_fk_parent".into(),
+        columns: vec![ColumnSpec {
+            name: "id".into(),
+            type_name: "INT".into(),
+            nullable: false,
+            default: None,
+            auto_increment: true,
+            primary: true,
+            comment: None,
+            original_name: None,
+            dropped: false,
+        }],
+        indexes: vec![],
+        foreign_keys: vec![],
+        comment: None,
+        engine: None,
+        charset: None,
+    };
+    for sql in d.create_table(db, &parent) {
+        conn.exec(&sql).await.expect("create parent");
+    }
+
+    // 建子表时带外键（create_table 路径）
+    let child = TableSpec {
+        name: "_fk_child".into(),
+        columns: vec![
+            ColumnSpec {
+                name: "id".into(),
+                type_name: "INT".into(),
+                nullable: false,
+                default: None,
+                auto_increment: true,
+                primary: true,
+                comment: None,
+                original_name: None,
+                dropped: false,
+            },
+            ColumnSpec {
+                name: "pid".into(),
+                type_name: "INT".into(),
+                nullable: true,
+                default: None,
+                auto_increment: false,
+                primary: false,
+                comment: None,
+                original_name: None,
+                dropped: false,
+            },
+        ],
+        indexes: vec![],
+        foreign_keys: vec![ForeignKeySpec {
+            name: "fk_child_parent".into(),
+            column: "pid".into(),
+            ref_table: "_fk_parent".into(),
+            ref_column: "id".into(),
+            on_delete: Some("CASCADE".into()),
+            on_update: None,
+            dropped: false,
+        }],
+        comment: None,
+        engine: None,
+        charset: None,
+    };
+    for sql in d.create_table(db, &child) {
+        conn.exec(&sql).await.expect("create child with fk");
+    }
+
+    // 回读：外键确实存在
+    let fks = conn.list_foreign_keys(db).await.expect("list fks");
+    let fk = fks
+        .iter()
+        .find(|f| f.table == "_fk_child" && f.name == "fk_child_parent")
+        .expect("外键没建出来");
+    assert_eq!(fk.ref_table, "_fk_parent");
+    assert_eq!(fk.ref_column, "id");
+
+    // alter_table 路径：删掉外键
+    let mut child_no_fk = child.clone();
+    child_no_fk.foreign_keys[0].dropped = true;
+    let stmts = d.alter_table(db, "_fk_child", &child_no_fk, &child);
+    assert!(!stmts.is_empty(), "应该生成 DROP FOREIGN KEY");
+    for sql in stmts {
+        conn.exec(&sql).await.expect("drop fk");
+    }
+    let fks2 = conn.list_foreign_keys(db).await.expect("list fks 2");
+    assert!(
+        !fks2
+            .iter()
+            .any(|f| f.table == "_fk_child" && f.name == "fk_child_parent"),
+        "外键没删掉"
+    );
+
+    // alter_table 路径：重新加回来（验证 ADD CONSTRAINT）
+    let stmts = d.alter_table(db, "_fk_child", &child, &child_no_fk);
+    assert!(!stmts.is_empty(), "应该生成 ADD CONSTRAINT");
+    for sql in stmts {
+        conn.exec(&sql).await.expect("re-add fk");
+    }
+    let fks3 = conn.list_foreign_keys(db).await.expect("list fks 3");
+    assert!(
+        fks3
+            .iter()
+            .any(|f| f.table == "_fk_child" && f.name == "fk_child_parent"),
+        "外键没加回来"
+    );
+
+    let _ = conn
+        .exec("DROP TABLE IF EXISTS `damao-test`.`_fk_child`")
+        .await;
+    let _ = conn
+        .exec("DROP TABLE IF EXISTS `damao-test`.`_fk_parent`")
         .await;
 }

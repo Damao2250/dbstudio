@@ -45,6 +45,27 @@ pub struct IndexSpec {
     pub dropped: bool,
 }
 
+/// 外键定义（表设计器编辑用）
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ForeignKeySpec {
+    /// 约束名
+    pub name: String,
+    /// 本表列
+    pub column: String,
+    /// 引用表
+    pub ref_table: String,
+    /// 引用列
+    pub ref_column: String,
+    /// ON DELETE 行为（CASCADE / SET NULL / RESTRICT / NO ACTION / SET DEFAULT）
+    #[serde(default)]
+    pub on_delete: Option<String>,
+    /// ON UPDATE 行为
+    #[serde(default)]
+    pub on_update: Option<String>,
+    #[serde(default)]
+    pub dropped: bool,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TableSpec {
     pub name: String,
@@ -52,6 +73,8 @@ pub struct TableSpec {
     pub columns: Vec<ColumnSpec>,
     #[serde(default)]
     pub indexes: Vec<IndexSpec>,
+    #[serde(default)]
+    pub foreign_keys: Vec<ForeignKeySpec>,
     #[serde(default)]
     pub comment: Option<String>,
     #[serde(default)]
@@ -404,6 +427,24 @@ impl Dialect for MySqlDialect {
             }
         }
 
+        // 外键
+        for fk in spec.foreign_keys.iter().filter(|f| !f.dropped) {
+            let mut d = format!(
+                "CONSTRAINT {} FOREIGN KEY ({}) REFERENCES {} ({})",
+                self.quote(&fk.name),
+                self.quote(&fk.column),
+                self.qualify(db, &fk.ref_table),
+                self.quote(&fk.ref_column)
+            );
+            if let Some(od) = fk.on_delete.as_deref().filter(|s| !s.is_empty()) {
+                d.push_str(&format!(" ON DELETE {od}"));
+            }
+            if let Some(ou) = fk.on_update.as_deref().filter(|s| !s.is_empty()) {
+                d.push_str(&format!(" ON UPDATE {ou}"));
+            }
+            defs.push(d);
+        }
+
         let mut sql = format!(
             "CREATE TABLE {} (\n  {}\n)",
             self.qualify(db, &spec.name),
@@ -566,14 +607,73 @@ impl Dialect for MySqlDialect {
             clauses.push(format!("COMMENT='{}'", escape_single(cm, true)));
         }
 
-        if clauses.is_empty() {
-            return vec![];
+        // 外键：MySQL 不允许同一 ALTER TABLE 里先删后加同名约束，
+        // 所以 DROP 和 ADD 拆成两条语句。
+        let mut fk_drops: Vec<String> = Vec::new();
+        let mut fk_adds: Vec<String> = Vec::new();
+        for fk in &desired.foreign_keys {
+            let orig = original.foreign_keys.iter().find(|o| o.name == fk.name);
+            if fk.dropped {
+                if orig.is_some() {
+                    fk_drops.push(format!("DROP FOREIGN KEY {}", self.quote(&fk.name)));
+                }
+                continue;
+            }
+            // 已存在（且当前真的存在）且未变更则跳过
+            if let Some(o) = orig {
+                if !o.dropped
+                    && o.column == fk.column
+                    && o.ref_table == fk.ref_table
+                    && o.ref_column == fk.ref_column
+                    && o.on_delete == fk.on_delete
+                    && o.on_update == fk.on_update
+                {
+                    continue;
+                }
+                // original 里标记为 dropped 说明库里已经没有，不需要 DROP
+                if !o.dropped {
+                    fk_drops.push(format!("DROP FOREIGN KEY {}", self.quote(&fk.name)));
+                }
+            }
+            let mut d = format!(
+                "ADD CONSTRAINT {} FOREIGN KEY ({}) REFERENCES {} ({})",
+                self.quote(&fk.name),
+                self.quote(&fk.column),
+                self.qualify(db, &fk.ref_table),
+                self.quote(&fk.ref_column)
+            );
+            if let Some(od) = fk.on_delete.as_deref().filter(|s| !s.is_empty()) {
+                d.push_str(&format!(" ON DELETE {od}"));
+            }
+            if let Some(ou) = fk.on_update.as_deref().filter(|s| !s.is_empty()) {
+                d.push_str(&format!(" ON UPDATE {ou}"));
+            }
+            fk_adds.push(d);
         }
-        vec![format!(
-            "ALTER TABLE {} \n  {}",
-            self.qualify(db, table),
-            clauses.join(",\n  ")
-        )]
+
+        let mut stmts: Vec<String> = Vec::new();
+        if !clauses.is_empty() {
+            stmts.push(format!(
+                "ALTER TABLE {} \n  {}",
+                self.qualify(db, table),
+                clauses.join(",\n  ")
+            ));
+        }
+        if !fk_drops.is_empty() {
+            stmts.push(format!(
+                "ALTER TABLE {} \n  {}",
+                self.qualify(db, table),
+                fk_drops.join(",\n  ")
+            ));
+        }
+        if !fk_adds.is_empty() {
+            stmts.push(format!(
+                "ALTER TABLE {} \n  {}",
+                self.qualify(db, table),
+                fk_adds.join(",\n  ")
+            ));
+        }
+        stmts
     }
 }
 
@@ -683,6 +783,24 @@ impl Dialect for PostgresDialect {
                 self.qualify(db, &spec.name),
                 escape_single(cm, false)
             ));
+        }
+        // 外键（PostgreSQL 用 ALTER TABLE ADD CONSTRAINT）
+        for fk in spec.foreign_keys.iter().filter(|f| !f.dropped) {
+            let mut d = format!(
+                "ALTER TABLE {} ADD CONSTRAINT {} FOREIGN KEY ({}) REFERENCES {} ({})",
+                self.qualify(db, &spec.name),
+                self.quote(&fk.name),
+                self.quote(&fk.column),
+                self.qualify(db, &fk.ref_table),
+                self.quote(&fk.ref_column)
+            );
+            if let Some(od) = fk.on_delete.as_deref().filter(|s| !s.is_empty()) {
+                d.push_str(&format!(" ON DELETE {od}"));
+            }
+            if let Some(ou) = fk.on_update.as_deref().filter(|s| !s.is_empty()) {
+                d.push_str(&format!(" ON UPDATE {ou}"));
+            }
+            stmts.push(d);
         }
         stmts
     }
@@ -815,6 +933,51 @@ impl Dialect for PostgresDialect {
                 escape_single(cm, false)
             ));
         }
+        // 外键：先删后加
+        for fk in &desired.foreign_keys {
+            let orig = original.foreign_keys.iter().find(|o| o.name == fk.name);
+            if fk.dropped {
+                if orig.is_some() {
+                    stmts.push(format!(
+                        "ALTER TABLE {q} DROP CONSTRAINT {}",
+                        self.quote(&fk.name)
+                    ));
+                }
+                continue;
+            }
+            if let Some(o) = orig {
+                if !o.dropped
+                    && o.column == fk.column
+                    && o.ref_table == fk.ref_table
+                    && o.ref_column == fk.ref_column
+                    && o.on_delete == fk.on_delete
+                    && o.on_update == fk.on_update
+                {
+                    continue;
+                }
+                // original 里标记为 dropped 说明库里已经没有，不需要 DROP
+                if !o.dropped {
+                    stmts.push(format!(
+                        "ALTER TABLE {q} DROP CONSTRAINT {}",
+                        self.quote(&fk.name)
+                    ));
+                }
+            }
+            let mut d = format!(
+                "ALTER TABLE {q} ADD CONSTRAINT {} FOREIGN KEY ({}) REFERENCES {} ({})",
+                self.quote(&fk.name),
+                self.quote(&fk.column),
+                self.qualify(db, &fk.ref_table),
+                self.quote(&fk.ref_column)
+            );
+            if let Some(od) = fk.on_delete.as_deref().filter(|s| !s.is_empty()) {
+                d.push_str(&format!(" ON DELETE {od}"));
+            }
+            if let Some(ou) = fk.on_update.as_deref().filter(|s| !s.is_empty()) {
+                d.push_str(&format!(" ON UPDATE {ou}"));
+            }
+            stmts.push(d);
+        }
         stmts
     }
 
@@ -902,6 +1065,23 @@ impl Dialect for SqliteDialect {
             {
                 d.push(' ');
                 d.push_str(&clause);
+            }
+            defs.push(d);
+        }
+        // 外键（SQLite 只支持在 CREATE TABLE 里定义）
+        for fk in spec.foreign_keys.iter().filter(|f| !f.dropped) {
+            let mut d = format!(
+                "CONSTRAINT {} FOREIGN KEY ({}) REFERENCES {} ({})",
+                self.quote(&fk.name),
+                self.quote(&fk.column),
+                self.quote(&fk.ref_table),
+                self.quote(&fk.ref_column)
+            );
+            if let Some(od) = fk.on_delete.as_deref().filter(|s| !s.is_empty()) {
+                d.push_str(&format!(" ON DELETE {od}"));
+            }
+            if let Some(ou) = fk.on_update.as_deref().filter(|s| !s.is_empty()) {
+                d.push_str(&format!(" ON UPDATE {ou}"));
             }
             defs.push(d);
         }
@@ -1308,6 +1488,23 @@ impl Dialect for OracleDialect {
                 self.quote(&format!("{}_pk", spec.name)),
                 pk.join(", ")
             ));
+        }
+        // 外键
+        for fk in spec.foreign_keys.iter().filter(|f| !f.dropped) {
+            let mut d = format!(
+                "CONSTRAINT {} FOREIGN KEY ({}) REFERENCES {} ({})",
+                self.quote(&fk.name),
+                self.quote(&fk.column),
+                self.qualify(db, &fk.ref_table),
+                self.quote(&fk.ref_column)
+            );
+            if let Some(od) = fk.on_delete.as_deref().filter(|s| !s.is_empty()) {
+                d.push_str(&format!(" ON DELETE {od}"));
+            }
+            if let Some(ou) = fk.on_update.as_deref().filter(|s| !s.is_empty()) {
+                d.push_str(&format!(" ON UPDATE {ou}"));
+            }
+            defs.push(d);
         }
         let mut stmts = vec![format!(
             "CREATE TABLE {} (\n  {}\n)",
@@ -2057,6 +2254,23 @@ impl Dialect for SqlServerDialect {
             }
             defs.push(d);
         }
+        // 外键
+        for fk in spec.foreign_keys.iter().filter(|f| !f.dropped) {
+            let mut d = format!(
+                "CONSTRAINT {} FOREIGN KEY ({}) REFERENCES {} ({})",
+                self.quote(&fk.name),
+                self.quote(&fk.column),
+                self.qualify(db, &fk.ref_table),
+                self.quote(&fk.ref_column)
+            );
+            if let Some(od) = fk.on_delete.as_deref().filter(|s| !s.is_empty()) {
+                d.push_str(&format!(" ON DELETE {od}"));
+            }
+            if let Some(ou) = fk.on_update.as_deref().filter(|s| !s.is_empty()) {
+                d.push_str(&format!(" ON UPDATE {ou}"));
+            }
+            defs.push(d);
+        }
         let mut stmts = vec![format!(
             "CREATE TABLE {} (\n  {}\n)",
             self.qualify(db, &spec.name),
@@ -2161,6 +2375,51 @@ impl Dialect for SqlServerDialect {
                     self.quote(&idx.name)
                 ));
             }
+        }
+        // 外键：DROP 和 ADD 分开（SQL Server 同一语句里不能先删后加同名约束）
+        for fk in &desired.foreign_keys {
+            let orig = original.foreign_keys.iter().find(|o| o.name == fk.name);
+            if fk.dropped {
+                if orig.is_some() {
+                    stmts.push(format!(
+                        "ALTER TABLE {q} DROP CONSTRAINT {}",
+                        self.quote(&fk.name)
+                    ));
+                }
+                continue;
+            }
+            if let Some(o) = orig {
+                if !o.dropped
+                    && o.column == fk.column
+                    && o.ref_table == fk.ref_table
+                    && o.ref_column == fk.ref_column
+                    && o.on_delete == fk.on_delete
+                    && o.on_update == fk.on_update
+                {
+                    continue;
+                }
+                // original 里标记为 dropped 说明库里已经没有，不需要 DROP
+                if !o.dropped {
+                    stmts.push(format!(
+                        "ALTER TABLE {q} DROP CONSTRAINT {}",
+                        self.quote(&fk.name)
+                    ));
+                }
+            }
+            let mut d = format!(
+                "ALTER TABLE {q} ADD CONSTRAINT {} FOREIGN KEY ({}) REFERENCES {} ({})",
+                self.quote(&fk.name),
+                self.quote(&fk.column),
+                self.qualify(db, &fk.ref_table),
+                self.quote(&fk.ref_column)
+            );
+            if let Some(od) = fk.on_delete.as_deref().filter(|s| !s.is_empty()) {
+                d.push_str(&format!(" ON DELETE {od}"));
+            }
+            if let Some(ou) = fk.on_update.as_deref().filter(|s| !s.is_empty()) {
+                d.push_str(&format!(" ON UPDATE {ou}"));
+            }
+            stmts.push(d);
         }
         stmts
     }
@@ -2437,6 +2696,7 @@ mod sqlserver_dialect_tests {
                 },
             ],
             indexes: vec![],
+            foreign_keys: vec![],
             comment: None,
             engine: None,
             charset: None,
@@ -2503,6 +2763,7 @@ mod oracle_dialect_tests {
                 },
             ],
             indexes: vec![],
+            foreign_keys: vec![],
             comment: None,
             engine: None,
             charset: None,
@@ -2547,6 +2808,7 @@ mod snowflake_dialect_tests {
                 dropped: false,
             }],
             indexes: vec![],
+            foreign_keys: vec![],
             comment: None,
             engine: None,
             charset: None,
@@ -2590,6 +2852,7 @@ mod dm_dialect_tests {
                 dropped: false,
             }],
             indexes: vec![],
+            foreign_keys: vec![],
             comment: None,
             engine: None,
             charset: None,
@@ -2623,6 +2886,7 @@ mod legacy_dialect_tests {
             name: name.into(),
             columns,
             indexes: vec![],
+            foreign_keys: vec![],
             comment: None,
             engine: None,
             charset: None,
@@ -2671,5 +2935,157 @@ mod legacy_dialect_tests {
             .create_table("public", &s)
             .join("\n");
         assert!(legacy.contains("\"id\" BIGSERIAL"), "{legacy}");
+    }
+}
+
+#[cfg(test)]
+mod foreign_key_tests {
+    use super::*;
+
+    fn col(name: &str, type_name: &str) -> ColumnSpec {
+        ColumnSpec {
+            name: name.into(),
+            type_name: type_name.into(),
+            nullable: true,
+            default: None,
+            auto_increment: false,
+            primary: false,
+            comment: None,
+            original_name: None,
+            dropped: false,
+        }
+    }
+
+    fn fk(name: &str, column: &str, ref_table: &str, ref_column: &str) -> ForeignKeySpec {
+        ForeignKeySpec {
+            name: name.into(),
+            column: column.into(),
+            ref_table: ref_table.into(),
+            ref_column: ref_column.into(),
+            on_delete: None,
+            on_update: None,
+            dropped: false,
+        }
+    }
+
+    fn spec_with_fk(name: &str, fks: Vec<ForeignKeySpec>) -> TableSpec {
+        TableSpec {
+            name: name.into(),
+            columns: vec![col("id", "INT"), col("user_id", "INT")],
+            indexes: vec![],
+            foreign_keys: fks,
+            comment: None,
+            engine: None,
+            charset: None,
+        }
+    }
+
+    #[test]
+    fn mysql_create_table_includes_foreign_key() {
+        let s = spec_with_fk("orders", vec![fk("fk_user", "user_id", "users", "id")]);
+        let sql = MYSQL_DIALECT.create_table("shop", &s).join("\n");
+        assert!(
+            sql.contains("CONSTRAINT `fk_user` FOREIGN KEY (`user_id`) REFERENCES `shop`.`users` (`id`)"),
+            "{sql}"
+        );
+    }
+
+    #[test]
+    fn mysql_foreign_key_with_actions() {
+        let mut f = fk("fk_user", "user_id", "users", "id");
+        f.on_delete = Some("CASCADE".into());
+        f.on_update = Some("RESTRICT".into());
+        let s = spec_with_fk("orders", vec![f]);
+        let sql = MYSQL_DIALECT.create_table("shop", &s).join("\n");
+        assert!(sql.contains("ON DELETE CASCADE"), "{sql}");
+        assert!(sql.contains("ON UPDATE RESTRICT"), "{sql}");
+    }
+
+    #[test]
+    fn mysql_alter_adds_foreign_key() {
+        let original = spec_with_fk("orders", vec![]);
+        let desired = spec_with_fk("orders", vec![fk("fk_user", "user_id", "users", "id")]);
+        let stmts = MYSQL_DIALECT.alter_table("shop", "orders", &desired, &original);
+        let sql = stmts.join("\n");
+        assert!(sql.contains("ADD CONSTRAINT `fk_user` FOREIGN KEY"), "{sql}");
+    }
+
+    #[test]
+    fn mysql_alter_drops_foreign_key() {
+        let original = spec_with_fk("orders", vec![fk("fk_user", "user_id", "users", "id")]);
+        let mut f = fk("fk_user", "user_id", "users", "id");
+        f.dropped = true;
+        let desired = spec_with_fk("orders", vec![f]);
+        let stmts = MYSQL_DIALECT.alter_table("shop", "orders", &desired, &original);
+        let sql = stmts.join("\n");
+        assert!(sql.contains("DROP FOREIGN KEY `fk_user`"), "{sql}");
+    }
+
+    #[test]
+    fn mysql_alter_changed_fk_splits_drop_and_add() {
+        // MySQL 不允许同一 ALTER TABLE 里先删后加同名约束，必须拆成两条
+        let original = spec_with_fk("orders", vec![fk("fk_user", "user_id", "users", "id")]);
+        let desired = spec_with_fk("orders", vec![fk("fk_user", "user_id", "members", "id")]);
+        let stmts = MYSQL_DIALECT.alter_table("shop", "orders", &desired, &original);
+        assert_eq!(stmts.len(), 2, "应拆成 DROP 和 ADD 两条：{stmts:?}");
+        assert!(stmts[0].contains("DROP FOREIGN KEY"), "{:?}", stmts[0]);
+        assert!(stmts[1].contains("ADD CONSTRAINT"), "{:?}", stmts[1]);
+    }
+
+    #[test]
+    fn mysql_alter_unchanged_fk_produces_nothing() {
+        let f = fk("fk_user", "user_id", "users", "id");
+        let original = spec_with_fk("orders", vec![f.clone()]);
+        let desired = spec_with_fk("orders", vec![f]);
+        let stmts = MYSQL_DIALECT.alter_table("shop", "orders", &desired, &original);
+        assert!(stmts.is_empty(), "未变更不应生成 SQL：{stmts:?}");
+    }
+
+    #[test]
+    fn postgres_create_table_adds_fk_via_alter() {
+        let s = spec_with_fk("orders", vec![fk("fk_user", "user_id", "users", "id")]);
+        let sql = POSTGRES_DIALECT.create_table("public", &s).join("\n");
+        assert!(
+            sql.contains("ALTER TABLE \"public\".\"orders\" ADD CONSTRAINT \"fk_user\" FOREIGN KEY (\"user_id\") REFERENCES \"public\".\"users\" (\"id\")"),
+            "{sql}"
+        );
+    }
+
+    #[test]
+    fn postgres_alter_drops_and_adds_fk() {
+        let original = spec_with_fk("orders", vec![fk("fk_user", "user_id", "users", "id")]);
+        let desired = spec_with_fk("orders", vec![fk("fk_user", "user_id", "members", "id")]);
+        let stmts = POSTGRES_DIALECT.alter_table("public", "orders", &desired, &original);
+        let sql = stmts.join("\n");
+        assert!(sql.contains("DROP CONSTRAINT \"fk_user\""), "{sql}");
+        assert!(sql.contains("ADD CONSTRAINT \"fk_user\""), "{sql}");
+    }
+
+    #[test]
+    fn sqlite_create_table_includes_fk() {
+        let s = spec_with_fk("orders", vec![fk("fk_user", "user_id", "users", "id")]);
+        let sql = SQLITE_DIALECT.create_table("main", &s).join("\n");
+        assert!(
+            sql.contains("CONSTRAINT \"fk_user\" FOREIGN KEY (\"user_id\") REFERENCES \"users\" (\"id\")"),
+            "{sql}"
+        );
+    }
+
+    #[test]
+    fn sqlserver_create_table_includes_fk() {
+        let s = spec_with_fk("orders", vec![fk("fk_user", "user_id", "users", "id")]);
+        let sql = SQLSERVER_DIALECT.create_table("shop", &s).join("\n");
+        assert!(sql.contains("CONSTRAINT [fk_user] FOREIGN KEY"), "{sql}");
+        assert!(sql.contains("REFERENCES [shop].[dbo].[users]"), "{sql}");
+    }
+
+    #[test]
+    fn sqlserver_alter_drops_and_adds_fk() {
+        let original = spec_with_fk("orders", vec![fk("fk_user", "user_id", "users", "id")]);
+        let desired = spec_with_fk("orders", vec![fk("fk_user", "user_id", "members", "id")]);
+        let stmts = SQLSERVER_DIALECT.alter_table("shop", "orders", &desired, &original);
+        let sql = stmts.join("\n");
+        assert!(sql.contains("DROP CONSTRAINT [fk_user]"), "{sql}");
+        assert!(sql.contains("ADD CONSTRAINT [fk_user]"), "{sql}");
     }
 }
