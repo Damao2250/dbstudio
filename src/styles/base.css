@@ -1,0 +1,139 @@
+/* ============================================================
+   DB Studio — Base Styles
+   全局基础样式重置和默认样式
+   ============================================================ */
+
+/* ---- Reset ---- */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: var(--ui-font-ui);
+  font-size: var(--ui-font-ui);
+  line-height: var(--ui-line-height);
+  color: var(--ui-text-primary);
+  background: var(--ui-bg-canvas);
+  overflow: hidden;
+  user-select: none;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+/* ---- Typography ---- */
+h1, h2, h3, h4, h5, h6 {
+  margin: 0;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+h1 { font-size: 20px; }
+h2 { font-size: 16px; }
+h3 { font-size: 14px; }
+h4 { font-size: 13px; }
+h5, h6 { font-size: 12px; }
+
+p {
+  margin: 0;
+}
+
+a {
+  color: var(--ui-accent);
+  text-decoration: none;
+  transition: color var(--ui-motion-fast) var(--ui-ease-out);
+}
+
+a:hover {
+  color: var(--ui-accent-hover);
+}
+
+code, kbd, pre {
+  font-family: var(--ui-font-mono);
+}
+
+kbd {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 6px;
+  font-size: 10px;
+  background: var(--ui-bg-elevated);
+  border: 1px solid var(--ui-border-default);
+  border-bottom-width: 2px;
+  border-radius: var(--ui-radius-sm);
+  color: var(--ui-text-secondary);
+}
+
+/* ---- Selection ---- */
+::selection {
+  background: var(--ui-accent-subtle);
+  color: var(--ui-text-primary);
+}
+
+/* ---- Focus ---- */
+:focus-visible {
+  outline: 2px solid var(--ui-focus-ring);
+  outline-offset: 2px;
+}
+
+/* ---- Scrollbar ---- */
+/* macOS: 使用系统滚动条 */
+:root.platform-mac ::-webkit-scrollbar {
+  width: auto;
+  height: auto;
+}
+
+/* Windows/Linux: 统一细滚动条 */
+:root:not(.platform-mac) ::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+:root:not(.platform-mac) ::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+:root:not(.platform-mac) ::-webkit-scrollbar-thumb {
+  background: var(--ui-scroll-thumb);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+  border-radius: var(--ui-radius-pill);
+}
+
+:root:not(.platform-mac) ::-webkit-scrollbar-thumb:hover {
+  background: var(--ui-scroll-thumb-hover);
+  background-clip: padding-box;
+}
+
+/* ---- Utility Classes ---- */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border-width: 0;
+}
+
+.truncate {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mono {
+  font-family: var(--ui-font-mono);
+}

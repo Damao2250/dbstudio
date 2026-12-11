@@ -176,16 +176,16 @@ export function BackupDialog() {
 
 
   return (
-    <div className="modal-mask" onMouseDown={() => !running && setOpen(false)}>
-      <div className="modal backup-modal" ref={dialogRef} onMouseDown={(e) => e.stopPropagation()}>
-        <div className="modal-head">
+    <div className="dialog-overlay" onMouseDown={() => !running && setOpen(false)}>
+      <div className="dialog backup-modal" ref={dialogRef} onMouseDown={(e) => e.stopPropagation()}>
+        <div className="dialog-header">
           <span>备份 / 还原</span>
           <button className="icon-btn" onClick={() => !running && setOpen(false)}>
             <Icon name="close" size={14} />
           </button>
         </div>
 
-        <div className="modal-tabs">
+        <div className="dialog-tabs">
           <button
             className={mode === 'backup' ? 'active' : ''}
             onClick={() => setMode('backup')}
@@ -200,7 +200,7 @@ export function BackupDialog() {
           </button>
         </div>
 
-        <div className="modal-body backup-body">
+        <div className="dialog-body backup-body">
           <div className="form-row">
             <label>连接</label>
             <div className="muted">
@@ -354,7 +354,7 @@ export function BackupDialog() {
           )}
         </div>
 
-        <div className="modal-foot">
+        <div className="dialog-footer">
           {running && (
             <button
               onClick={() => {

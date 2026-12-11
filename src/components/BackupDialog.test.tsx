@@ -310,14 +310,14 @@ describe('边界', () => {
   it('遮罩点击关闭', async () => {
     const { container } = render(createElement(BackupDialog));
     await waitFor(() => expect(metaTables).toHaveBeenCalled());
-    fireEvent.mouseDown(container.querySelector('.modal-mask')!);
+    fireEvent.mouseDown(container.querySelector('.dialog-overlay')!);
     expect(useApp.getState().backupOpen).toBe(false);
   });
 
   it('关闭图标关闭', async () => {
     const { container } = render(createElement(BackupDialog));
     await waitFor(() => expect(metaTables).toHaveBeenCalled());
-    fireEvent.click(container.querySelector('.modal-head .icon-btn')!);
+    fireEvent.click(container.querySelector('.dialog-header .icon-btn')!);
     expect(useApp.getState().backupOpen).toBe(false);
   });
 

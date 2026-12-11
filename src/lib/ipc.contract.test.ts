@@ -33,7 +33,9 @@ function frontendCalls(): { cmd: string; keys: string[] }[] {
     const keys = [...body.matchAll(/(?:^|[,{\s])([a-zA-Z_][a-zA-Z0-9_]*)\s*[:,]/g)]
       .map((x) => x[1])
       // onEvent / ch 是 Tauri 的 Channel 注入参数，后端签名里是 on_event: Channel<_>
-      .filter((k) => k !== 'onEvent' && k !== 'ch' && k !== 'null');
+      .filter((k) => k !== 'onEvent' && k !== 'ch' && k !== 'null')
+      // 排除字面量：`?? true` / `?? false` 这类会被正则误判成 key
+      .filter((k) => !['true', 'false', 'undefined'].includes(k));
     out.push({ cmd, keys: [...new Set(keys)] });
   }
   return out;

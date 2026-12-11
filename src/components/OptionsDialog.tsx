@@ -133,9 +133,9 @@ export function OptionsDialog({ onClose }: { onClose: () => void }) {
   const reset = () => setDraft({ ...DEFAULT_SETTINGS, focusMode: draft.focusMode });
 
   return (
-    <div className="modal-mask" onMouseDown={onClose}>
-      <div className="modal options-modal" ref={ref} onMouseDown={(e) => e.stopPropagation()}>
-        <div className="modal-head">
+    <div className="dialog-overlay" onMouseDown={onClose}>
+      <div className="dialog options-modal" ref={ref} onMouseDown={(e) => e.stopPropagation()}>
+        <div className="dialog-header">
           <span>选项</span>
           <button className="icon-btn" onClick={onClose} title="关闭 (Esc)">
             <Icon name="close" size={14} />
@@ -441,7 +441,7 @@ export function OptionsDialog({ onClose }: { onClose: () => void }) {
           </div>
         </div>
 
-        <div className="modal-actions">
+        <div className="dialog-footer">
           <button onClick={reset}>恢复默认值</button>
           <div style={{ flex: 1 }} />
           <button onClick={onClose}>取消</button>

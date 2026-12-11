@@ -85,11 +85,7 @@
   --font-mono: ui-monospace, 'SF Mono', 'Cascadia Mono', 'JetBrains Mono', Consolas,
     'DejaVu Sans Mono', 'Liberation Mono', Menlo, monospace;
 
-  --h-titlebar: 28px;
-  --h-menubar: 24px;
-  --h-tabbar: 30px;
-  --h-toolbar: 68px;
-  --h-statusbar: 24px;
+  /* 外壳高度由 tokens.css 统一提供，这里不再重复定义 */
 }
 
 * {
@@ -245,13 +241,7 @@ kbd {
   background: rgba(78, 201, 176, 0.08);
 }
 /* 多连接时在徽标里显示「还有 N 个」 */
-.badge-more {
-  margin-left: 5px;
-  padding: 0 4px;
-  border-radius: 6px;
-  background: rgba(78, 201, 176, 0.18);
-  font-size: 10px;
-}
+
 .seg-more {
   margin-left: 5px;
   padding: 0 4px;
@@ -845,7 +835,9 @@ kbd {
   padding: 0 4px;
   background: var(--bg-2);
   border-bottom: 1px solid var(--border);
-  overflow: hidden;
+  /* 窗口变窄时工具栏可横向滚动，而不是把按钮裁掉 */
+  overflow-x: auto;
+  overflow-y: hidden;
 }
 
 /* ---- Ribbon 式分组：按钮在上、组名在下（对齐 Navicat 17） ---- */
@@ -939,7 +931,9 @@ kbd {
 .toolbar .tb-group-body > button.tb-compact {
   flex-direction: row;
   gap: 5px;
-  min-width: 0;
+  /* 不收缩：宁可工具栏横向滚动，也不要按钮文字被截断 */
+  flex: 0 0 auto;
+  white-space: nowrap;
   height: 26px;
   padding: 0 10px;
   font-size: 11.5px;
@@ -1125,12 +1119,7 @@ kbd {
 
 /* ---------------------------------------------------------------- 结果网格 */
 
-.grid-wrap {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-}
+
 .grid-empty {
   flex: 1;
   display: flex;
@@ -1362,19 +1351,8 @@ kbd {
   font-size: 11px;
   min-width: 120px;
 }
-.pager {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  font-size: 11px;
-  color: var(--text-dim);
-  white-space: nowrap;
-  flex: 0 0 auto;
-}
-.pager button {
-  padding: 1px 6px;
-  line-height: 16px;
-}
+
+
 .sql-hint {
   flex: 0 0 auto;
   padding: 2px 10px;
@@ -1431,47 +1409,6 @@ kbd {
 }
 .muted {
   color: var(--text-faint);
-}
-
-/* ---------------------------------------------------------------- 欢迎页 */
-
-.welcome {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  color: var(--text-dim);
-}
-.welcome h2 {
-  margin: 0;
-  font-size: 20px;
-  font-weight: 600;
-  color: var(--text-strong);
-  letter-spacing: 0.5px;
-}
-.welcome p {
-  margin: 0;
-  font-size: 11.5px;
-  color: var(--text-faint);
-}
-.welcome-actions {
-  margin: 10px 0 4px;
-}
-.welcome-tips {
-  font-size: 11.5px;
-  line-height: 2;
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  text-align: left;
-  color: var(--text-dim);
-}
-.welcome-tips li::before {
-  content: '·';
-  color: var(--accent-line);
-  margin-right: 6px;
 }
 
 /* ---------------------------------------------------------------- DDL / ER */
@@ -1563,7 +1500,7 @@ kbd {
 
 /* ---------------------------------------------------------------- 弹窗 */
 
-.modal-mask {
+.dialog-overlay {
   position: fixed;
   inset: 0;
   background: rgba(0, 0, 0, 0.5);
@@ -1572,7 +1509,7 @@ kbd {
   justify-content: center;
   z-index: 100;
 }
-.modal {
+.dialog {
   width: 460px;
   max-width: 94vw;
   background: var(--bg-2);
@@ -1584,12 +1521,12 @@ kbd {
   flex-direction: column;
   gap: 9px;
 }
-.modal.wide {
+.dialog.wide {
   width: 900px;
   max-height: 88vh;
   overflow: auto;
 }
-.modal h3 {
+.dialog h3 {
   margin: 0 0 2px;
   padding-bottom: 8px;
   font-size: 13px;
@@ -1597,29 +1534,29 @@ kbd {
   color: var(--text-strong);
   border-bottom: 1px solid var(--border-soft);
 }
-.modal label {
+.dialog label {
   display: flex;
   flex-direction: column;
   gap: 3px;
   font-size: 11px;
   color: var(--text-dim);
 }
-.modal .row {
+.dialog .row {
   display: flex;
   gap: 8px;
   align-items: center;
 }
-.modal .checkbox {
+.dialog .checkbox {
   flex-direction: row;
   align-items: center;
   gap: 6px;
   padding-top: 14px;
   white-space: nowrap;
 }
-.modal .checkbox input {
+.dialog .checkbox input {
   width: auto;
 }
-.modal-msg {
+.dialog-msg {
   font-size: 11.5px;
   padding: 6px 8px;
   background: var(--bg);
@@ -1629,7 +1566,7 @@ kbd {
   user-select: text;
   color: var(--text);
 }
-.modal-actions {
+.dialog-footer {
   display: flex;
   gap: 6px;
   margin-top: 4px;
@@ -1901,14 +1838,8 @@ kbd {
 }
 
 /* ---- 树图标 ---- */
-.key-ico {
-  color: var(--warn);
-  opacity: 1;
-}
-.dim-ico {
-  color: var(--text-faint);
-  opacity: 0.6;
-}
+
+
 .tree-row .ico {
   display: inline-flex;
   align-items: center;
@@ -2015,7 +1946,7 @@ button.danger:hover:not(:disabled) {
 
 /* ================================================================ 连接对话框 / SSH */
 
-.modal.wide-conn {
+.dialog.wide-conn {
   width: 560px;
   max-height: 88vh;
   overflow: auto;
@@ -2045,12 +1976,7 @@ button.danger:hover:not(:disabled) {
   accent-color: var(--accent-line);
 }
 
-.ssh-section {
-  border: 1px solid var(--border-soft);
-  border-radius: 4px;
-  padding: 8px 10px;
-  background: var(--bg);
-}
+
 .ssh-toggle {
   padding-bottom: 0;
   color: var(--text);
@@ -2073,7 +1999,7 @@ button.danger:hover:not(:disabled) {
 
 /* ================================================================ 数据传输 */
 
-.modal.transfer-modal {
+.dialog.transfer-modal {
   width: 860px;
   max-width: 94vw;
   max-height: 90vh;
@@ -2259,7 +2185,7 @@ button.danger:hover:not(:disabled) {
 
 /* ================================================================ 结构同步 */
 
-.modal.sync-modal {
+.dialog.sync-modal {
   width: 880px;
   max-width: 94vw;
   max-height: 90vh;
@@ -2583,7 +2509,7 @@ button.danger:hover:not(:disabled) {
 :root[data-theme='light'] .toast {
   color: #fff;
 }
-:root[data-theme='light'] .modal {
+:root[data-theme='light'] .dialog {
   box-shadow: 0 16px 48px rgba(0, 0, 0, 0.18);
 }
 :root[data-theme='light'] .ctx-menu,
@@ -2937,7 +2863,7 @@ button.danger:hover:not(:disabled) {
 
 /* ---------------------------------------------------------------- 通用对话框骨架 */
 
-.modal-head {
+.dialog-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -2946,14 +2872,14 @@ button.danger:hover:not(:disabled) {
   color: var(--text-strong);
   padding-bottom: 2px;
 }
-.modal-tabs {
+.dialog-tabs {
   display: flex;
   gap: 2px;
   border-bottom: 1px solid var(--border);
   margin: 0 -16px;
   padding: 0 16px;
 }
-.modal-tabs button {
+.dialog-tabs button {
   background: none;
   border: none;
   border-bottom: 2px solid transparent;
@@ -2963,20 +2889,20 @@ button.danger:hover:not(:disabled) {
   cursor: pointer;
   font-family: var(--font-ui);
 }
-.modal-tabs button:hover {
+.dialog-tabs button:hover {
   color: var(--text);
 }
-.modal-tabs button.active {
+.dialog-tabs button.active {
   color: var(--text-strong);
   border-bottom-color: var(--accent-line);
 }
-.modal-body {
+.dialog-body {
   display: flex;
   flex-direction: column;
   gap: 9px;
   min-height: 0;
 }
-.modal-foot {
+.dialog-footer {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -2984,12 +2910,12 @@ button.danger:hover:not(:disabled) {
   border-top: 1px solid var(--border-soft);
   margin-top: 2px;
 }
-.modal-foot .hint {
+.dialog-footer .hint {
   font-size: 11px;
   color: var(--text-faint);
   padding-left: 0;
 }
-.modal-foot button {
+.dialog-footer button {
   height: 24px;
   padding: 0 12px;
   font-size: 12px;
@@ -3000,18 +2926,18 @@ button.danger:hover:not(:disabled) {
   cursor: pointer;
   font-family: var(--font-ui);
 }
-.modal-foot button:hover:not(:disabled) {
+.dialog-footer button:hover:not(:disabled) {
   background: var(--bg-hover);
 }
-.modal-foot button.primary {
+.dialog-footer button.primary {
   background: var(--accent);
   border-color: var(--accent);
   color: #fff;
 }
-.modal-foot button.primary:hover:not(:disabled) {
+.dialog-footer button.primary:hover:not(:disabled) {
   background: var(--accent-hover);
 }
-.modal-foot button:disabled {
+.dialog-footer button:disabled {
   opacity: 0.5;
   cursor: default;
 }
@@ -3080,7 +3006,7 @@ button.danger:hover:not(:disabled) {
   flex: none;
 }
 
-.modal.cell-viewer {
+.dialog.cell-viewer {
   width: 640px;
   max-height: 80vh;
 }
@@ -3163,7 +3089,7 @@ button.danger:hover:not(:disabled) {
 
 /* ---------------------------------------------------------------- 导入向导 */
 
-.modal.import-modal {
+.dialog.import-modal {
   width: 760px;
   max-height: 88vh;
 }
@@ -3342,7 +3268,7 @@ button.danger:hover:not(:disabled) {
 
 /* ---------------------------------------------------------------- 服务器监控 */
 
-.modal.monitor-modal {
+.dialog.monitor-modal {
   width: 1000px;
   max-width: 96vw;
   max-height: 88vh;
@@ -3539,7 +3465,7 @@ button.danger:hover:not(:disabled) {
 
 /* ---------------------------------------------------------------- 数据字典 */
 
-.modal.dict-modal {
+.dialog.dict-modal {
   width: 480px;
 }
 .dict-modal .form-row {
@@ -3596,7 +3522,7 @@ button.danger:hover:not(:disabled) {
 
 /* ---------------------------------------------------------------- 用户 / 权限 */
 
-.modal.users-modal {
+.dialog.users-modal {
   width: 940px;
   max-width: 96vw;
   max-height: 88vh;
@@ -3875,7 +3801,7 @@ button.danger:hover:not(:disabled) {
 
 /* ---------------------------------------------------------------- 数据同步 */
 
-.modal.dsync-modal {
+.dialog.dsync-modal {
   width: 820px;
   max-width: 96vw;
   max-height: 88vh;
@@ -4128,7 +4054,7 @@ button.danger:hover:not(:disabled) {
 
 /* ---------------------------------------------------------------- 查询生成器 */
 
-.modal.qb-modal {
+.dialog.qb-modal {
   width: 1180px;
   max-width: 97vw;
   max-height: 92vh;
@@ -4324,7 +4250,7 @@ button.danger:hover:not(:disabled) {
 
 /* ---------------------------------------------------------------- 插件 */
 
-.modal.plugin-modal {
+.dialog.plugin-modal {
   width: 1080px;
   max-width: 97vw;
   max-height: 90vh;
@@ -4704,7 +4630,7 @@ button.danger:hover:not(:disabled) {
 
 /* ---------------------------------------------------------------- 快捷键面板 */
 
-.modal.shortcuts-modal {
+.dialog.shortcuts-modal {
   width: 720px;
   max-height: 86vh;
 }
@@ -4775,7 +4701,7 @@ button.danger:hover:not(:disabled) {
 
 /* ---------------------------------------------------------------- 连接对话框分页 */
 
-.modal.wide-conn {
+.dialog.wide-conn {
   width: 620px;
 }
 .conn-tabs {
@@ -5147,7 +5073,7 @@ button.danger:hover:not(:disabled) {
    高级筛选对话框（AND / OR 嵌套）
    ================================================================ */
 
-.modal.af-modal {
+.dialog.af-modal {
   width: 760px;
   max-width: 96vw;
   max-height: 88vh;
@@ -6000,12 +5926,7 @@ textarea.fv-editor {
   flex: 1;
   min-width: 0;
 }
-.tree-kind-filter {
-  flex: 0 0 auto;
-  height: 22px;
-  font-size: 10.5px;
-  max-width: 96px;
-}
+
 
 /* ================================================================
    第 2 批：数据生成器 / 数据分析 / 模式分析 / 角色管理
@@ -7344,7 +7265,7 @@ textarea.fv-editor {
   padding: 0;
   gap: 0;
 }
-.options-modal .modal-head {
+.options-modal .dialog-header {
   flex: 0 0 auto;
   padding: 10px 14px;
   border-bottom: 1px solid var(--border);
@@ -7443,17 +7364,14 @@ textarea.fv-editor {
   border-left: 2px solid var(--border-strong);
   border-radius: 2px;
 }
-.options-modal .modal-actions {
+.options-modal .dialog-footer {
   flex: 0 0 auto;
   padding: 10px 14px;
   border-top: 1px solid var(--border);
 }
 
 /* ---- 界面密度：紧凑模式压缩工具栏 / 标签栏 / 菜单行 ---- */
-:root[data-density='compact'] {
-  --h-toolbar: 48px;
-  --h-tabbar: 26px;
-}
+/* 高度变量由 ui.css 的紧凑模式定义，这里只保留组件尺寸 */
 :root[data-density='compact'] .toolbar > button,
 :root[data-density='compact'] .toolbar .tb-group-body > button {
   height: 38px;
@@ -7507,7 +7425,7 @@ textarea.fv-editor {
   padding: 0;
   gap: 0;
 }
-.ai-modal .modal-head {
+.ai-modal .dialog-header {
   flex: 0 0 auto;
   padding: 10px 14px;
   border-bottom: 1px solid var(--border);
@@ -8077,4 +7995,70 @@ textarea.fv-editor {
 /* Oracle 数据泵 */
 .oracle-dp {
   width: min(720px, 94vw);
+}
+
+/* 表设计器外键行：下拉框与输入框对齐 */
+.designer-row select {
+  padding: 2px 4px;
+  font-size: 11.5px;
+  height: 24px;
+}
+.designer-idx > button {
+  align-self: flex-start;
+  margin-top: 2px;
+}
+
+/* SQL 预览 + 筛选条：一行放 SQL 和筛选控件，工具栏只留主按钮 */
+.sql-hint-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+  padding: 0 10px 0 0;
+  background: var(--bg-2);
+  border-bottom: 1px solid var(--border-soft);
+  min-width: 0;
+}
+.sql-hint-row .sql-hint {
+  flex: 1 1 auto;
+  min-width: 0;
+  border-bottom: none;
+  background: transparent;
+  padding: 4px 10px;
+}
+.filter-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+}
+.filter-bar .filter-input {
+  width: 240px;
+  flex: 0 1 240px;
+  height: 24px;
+  font-size: 11px;
+}
+.filter-bar .tb-compact {
+  height: 24px;
+  padding: 0 8px;
+  font-size: 11px;
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+.filter-bar select {
+  height: 24px;
+  font-size: 11px;
+  width: auto;
+  flex: 0 0 auto;
+}
+
+/* 空间不足时优先压缩 SQL 预览，保证筛选控件完整 */
+.sql-hint-row .sql-hint {
+  flex: 1 1 0;
+  min-width: 60px;
+}
+.filter-bar .filter-input {
+  width: 200px;
+  flex: 0 1 200px;
+  min-width: 100px;
 }

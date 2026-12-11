@@ -17,11 +17,15 @@ export function Breadcrumb() {
   const db = tab?.db ?? tabSession?.database ?? '';
   const table = tab?.table ?? '';
 
+  // 未连接时不渲染面包屑：连接状态由标题栏右侧的 StatusIndicator 统一展示，
+  // 两边都显示「未连接」会重复。
+  if (!conn) return null;
+
   return (
     <nav className="breadcrumb" aria-label="当前位置">
-      <span className={`crumb ${!db ? 'current' : ''}`} title={conn?.name ?? '未连接'}>
+      <span className={`crumb ${!db ? 'current' : ''}`} title={conn.name}>
         <Icon name="database" size={11} />
-        {conn?.name ?? '未连接'}
+        {conn.name}
       </span>
       {db && (
         <>

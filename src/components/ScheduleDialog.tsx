@@ -122,9 +122,9 @@ export function ScheduleDialog() {
 
 
   return (
-    <div className="modal-mask" onMouseDown={() => !busy && setOpen(false)}>
-      <div className="modal schedule-modal" ref={dialogRef} onMouseDown={(e) => e.stopPropagation()}>
-        <div className="modal-head">
+    <div className="dialog-overlay" onMouseDown={() => !busy && setOpen(false)}>
+      <div className="dialog schedule-modal" ref={dialogRef} onMouseDown={(e) => e.stopPropagation()}>
+        <div className="dialog-header">
           <span>计划任务</span>
           <button className="icon-btn" onClick={() => !busy && setOpen(false)}>
             <Icon name="close" size={14} />
@@ -133,7 +133,7 @@ export function ScheduleDialog() {
 
         {editing ? (
           <>
-            <div className="modal-body schedule-body">
+            <div className="dialog-body schedule-body">
               <div className="form-row">
                 <label>名称</label>
                 <input
@@ -312,7 +312,7 @@ export function ScheduleDialog() {
               </div>
             </div>
 
-            <div className="modal-foot">
+            <div className="dialog-footer">
               <button onClick={() => setEditing(null)} disabled={busy}>
                 返回
               </button>
@@ -324,7 +324,7 @@ export function ScheduleDialog() {
           </>
         ) : (
           <>
-            <div className="modal-body schedule-list">
+            <div className="dialog-body schedule-list">
               {tasks.length === 0 && (
                 <div className="empty-hint">
                   还没有计划任务。点「新建」创建定时备份或定时 SQL。
@@ -371,7 +371,7 @@ export function ScheduleDialog() {
                 </div>
               ))}
             </div>
-            <div className="modal-foot">
+            <div className="dialog-footer">
               <span className="hint">调度器在后台运行，每 20 秒检查一次</span>
               <span className="spacer" />
               <button onClick={() => setOpen(false)}>关闭</button>

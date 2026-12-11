@@ -160,9 +160,9 @@ export function ImportDialog() {
 
 
   return (
-    <div className="modal-mask" onMouseDown={() => !running && setOpen(false)}>
-      <div className="modal import-modal" ref={dialogRef} onMouseDown={(e) => e.stopPropagation()}>
-        <div className="modal-head">
+    <div className="dialog-overlay" onMouseDown={() => !running && setOpen(false)}>
+      <div className="dialog import-modal" ref={dialogRef} onMouseDown={(e) => e.stopPropagation()}>
+        <div className="dialog-header">
           <span>
             导入数据
             <span className="viewer-type">
@@ -174,7 +174,7 @@ export function ImportDialog() {
           </button>
         </div>
 
-        <div className="modal-body import-body">
+        <div className="dialog-body import-body">
           <div className="form-row">
             <label>文件</label>
             <div className="path-row">
@@ -389,7 +389,7 @@ export function ImportDialog() {
           )}
         </div>
 
-        <div className="modal-foot">
+        <div className="dialog-footer">
           <span className="hint">支持 CSV / JSON / Excel（xlsx · xls · ods）</span>
           <span className="spacer" />
           <button onClick={() => setOpen(false)} disabled={running}>

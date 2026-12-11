@@ -238,6 +238,7 @@ describe('数据分页', () => {
       offset: 100,
       orderBy: '`a` ASC',
       filter: 'a > 1',
+      withTotal: true,
     });
   });
 

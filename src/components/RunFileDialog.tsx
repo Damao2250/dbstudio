@@ -61,9 +61,9 @@ export function RunFileDialog({ onClose }: { onClose: () => void }) {
     : [];
 
   return (
-    <div className="modal-mask" onMouseDown={() => !busy && onClose()}>
-      <div className="modal runfile-modal" ref={dialogRef} onMouseDown={(e) => e.stopPropagation()}>
-        <div className="modal-head">
+    <div className="dialog-overlay" onMouseDown={() => !busy && onClose()}>
+      <div className="dialog runfile-modal" ref={dialogRef} onMouseDown={(e) => e.stopPropagation()}>
+        <div className="dialog-header">
           <span>
             运行 SQL 文件
             <span className="viewer-type">{session?.kind ?? '未连接'}</span>
@@ -73,7 +73,7 @@ export function RunFileDialog({ onClose }: { onClose: () => void }) {
           </button>
         </div>
 
-        <div className="modal-body runfile-body">
+        <div className="dialog-body runfile-body">
           <div className="form-row">
             <label>文件</label>
             <div className="path-row">
@@ -148,7 +148,7 @@ export function RunFileDialog({ onClose }: { onClose: () => void }) {
           )}
         </div>
 
-        <div className="modal-foot">
+        <div className="dialog-footer">
           <span className="spacer" />
           <button onClick={onClose} disabled={busy}>
             关闭

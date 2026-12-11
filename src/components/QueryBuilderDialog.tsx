@@ -127,9 +127,9 @@ export function QueryBuilderDialog() {
 
 
   return (
-    <div className="modal-mask" onMouseDown={() => setOpen(false)}>
-      <div className="modal qb-modal" ref={dialogRef} onMouseDown={(e) => e.stopPropagation()}>
-        <div className="modal-head">
+    <div className="dialog-overlay" onMouseDown={() => setOpen(false)}>
+      <div className="dialog qb-modal" ref={dialogRef} onMouseDown={(e) => e.stopPropagation()}>
+        <div className="dialog-header">
           <span>查询生成器</span>
           <button className="icon-btn" onClick={() => setOpen(false)}>
             <Icon name="close" size={14} />
@@ -488,7 +488,7 @@ export function QueryBuilderDialog() {
           <pre>{sql || '-- 选择表和列后这里会实时生成 SQL'}</pre>
         </div>
 
-        <div className="modal-foot">
+        <div className="dialog-footer">
           <span className="hint">生成的 SQL 会开在新标签里，可继续编辑</span>
           <span className="spacer" />
           <button onClick={() => setOpen(false)}>取消</button>

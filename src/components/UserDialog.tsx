@@ -218,9 +218,9 @@ export function UserDialog() {
 
 
   return (
-    <div className="modal-mask" onMouseDown={() => !busy && setOpen(false)}>
-      <div className="modal users-modal" ref={dialogRef} onMouseDown={(e) => e.stopPropagation()}>
-        <div className="modal-head">
+    <div className="dialog-overlay" onMouseDown={() => !busy && setOpen(false)}>
+      <div className="dialog users-modal" ref={dialogRef} onMouseDown={(e) => e.stopPropagation()}>
+        <div className="dialog-header">
           <span>
             用户与权限
             <span className="viewer-type">{session.kind}</span>
@@ -231,7 +231,7 @@ export function UserDialog() {
         </div>
 
         {!supported ? (
-          <div className="modal-body">
+          <div className="dialog-body">
             <div className="empty-hint">
               SQLite 是嵌入式数据库，没有用户与权限概念。
             </div>
@@ -430,7 +430,7 @@ export function UserDialog() {
           </>
         )}
 
-        <div className="modal-foot">
+        <div className="dialog-footer">
           <span className="hint">{supported ? `${shown.length} / ${users.length} 个用户` : ''}</span>
           <span className="spacer" />
           <button onClick={() => setOpen(false)}>关闭</button>

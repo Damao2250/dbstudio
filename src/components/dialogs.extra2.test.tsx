@@ -295,7 +295,7 @@ describe('DataSyncDialog 执行', () => {
     useApp.setState({ dataSyncOpen: true });
     const { container } = render(createElement(DataSyncDialog));
     await waitFor(() => expect(metaDatabases).toHaveBeenCalled());
-    fireEvent.mouseDown(container.querySelector('.modal-mask')!);
+    fireEvent.mouseDown(container.querySelector('.dialog-overlay')!);
     expect(useApp.getState().dataSyncOpen).toBe(false);
   });
 });
@@ -375,7 +375,7 @@ describe('TableDesigner 索引与列编辑', () => {
   it('遮罩点击关闭', () => {
     const onClose = vi.fn();
     const { container } = render(createElement(TableDesigner, { db: 'shop', onClose }));
-    fireEvent.click(container.querySelector('.modal-mask')!);
+    fireEvent.click(container.querySelector('.dialog-overlay')!);
     expect(onClose).toHaveBeenCalled();
   });
 });
@@ -485,7 +485,7 @@ describe('ScheduleDialog 内容勾选', () => {
     openSched();
     const { container } = render(createElement(ScheduleDialog));
     await waitFor(() => expect(container.querySelector('.task-row')).toBeTruthy());
-    fireEvent.mouseDown(container.querySelector('.modal-mask')!);
+    fireEvent.mouseDown(container.querySelector('.dialog-overlay')!);
     expect(useApp.getState().scheduleOpen).toBe(false);
   });
 });

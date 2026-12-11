@@ -49,9 +49,9 @@ export function LogViewerDialog() {
   };
 
   return (
-    <div className="modal-mask" onMouseDown={() => setOpen(false)}>
-      <div className="modal log-modal" ref={dialogRef} onMouseDown={(e) => e.stopPropagation()}>
-        <div className="modal-head">
+    <div className="dialog-overlay" onMouseDown={() => setOpen(false)}>
+      <div className="dialog log-modal" ref={dialogRef} onMouseDown={(e) => e.stopPropagation()}>
+        <div className="dialog-header">
           <span>
             追踪日志
             <span className="viewer-type">最后 2000 行</span>
@@ -61,7 +61,7 @@ export function LogViewerDialog() {
           </button>
         </div>
 
-        <div className="modal-body">
+        <div className="dialog-body">
           <div className="log-toolbar">
             <span className="log-path" title={path}>
               {path || '日志文件未初始化'}
@@ -89,7 +89,7 @@ export function LogViewerDialog() {
           <pre className="log-view">{loading ? '读取中…' : text || '暂无日志'}</pre>
         </div>
 
-        <div className="modal-foot">
+        <div className="dialog-footer">
           <span className="hint">日志按天滚动，位于应用数据目录。</span>
           <div style={{ flex: 1 }} />
           <button onClick={() => setOpen(false)}>关闭</button>

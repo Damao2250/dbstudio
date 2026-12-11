@@ -213,9 +213,9 @@ describe('DataView 列头筛选回调', () => {
     fireEvent.click([...container.querySelectorAll('button')].find((b) => b.textContent?.includes('导出'))!);
     await waitFor(() => expect(container.textContent).toContain('导出结果'));
     // 导出对话框里的路径输入是最后一个 input
-    const inputs = container.querySelectorAll('.modal input');
+    const inputs = container.querySelectorAll('.dialog input');
     fireEvent.change(inputs[inputs.length - 1], { target: { value: '/tmp/a.csv' } });
-    const exportBtn = [...container.querySelectorAll('.modal button')].find(
+    const exportBtn = [...container.querySelectorAll('.dialog button')].find(
       (b) => b.textContent === '导出',
     )!;
     fireEvent.click(exportBtn);
@@ -411,14 +411,14 @@ describe('ImportDialog 选项', () => {
   it('遮罩点击关闭', async () => {
     openImport();
     const { container } = render(createElement(ImportDialog));
-    fireEvent.mouseDown(container.querySelector('.modal-mask')!);
+    fireEvent.mouseDown(container.querySelector('.dialog-overlay')!);
     expect(useApp.getState().importOpen).toBe(false);
   });
 
   it('关闭图标关闭', async () => {
     openImport();
     const { container } = render(createElement(ImportDialog));
-    fireEvent.click(container.querySelector('.modal-head .icon-btn')!);
+    fireEvent.click(container.querySelector('.dialog-header .icon-btn')!);
     expect(useApp.getState().importOpen).toBe(false);
   });
 });

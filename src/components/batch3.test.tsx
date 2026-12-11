@@ -469,7 +469,7 @@ describe('ModelDialog', () => {
     const sel = container.querySelector('.model-convert-modal select') as HTMLSelectElement;
     fireEvent.change(sel, { target: { value: 'logical' } });
     const convertBtn = container.querySelector(
-      '.model-convert-modal .modal-foot button.primary',
+      '.model-convert-modal .dialog-footer button.primary',
     ) as HTMLElement;
     fireEvent.click(convertBtn);
     await waitFor(() => expect(modelConvert).toHaveBeenCalled());

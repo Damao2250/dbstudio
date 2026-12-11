@@ -116,13 +116,13 @@ export function PubSubDialog() {
   };
 
   return (
-    <div className="modal-mask" onMouseDown={() => setOpen(false)}>
+    <div className="dialog-overlay" onMouseDown={() => setOpen(false)}>
       <div
-        className="modal pubsub-modal"
+        className="dialog pubsub-modal"
         ref={ref}
         onMouseDown={(e) => e.stopPropagation()}
       >
-        <div className="modal-head">
+        <div className="dialog-header">
           <span>
             Pub/Sub 订阅
             <span className="viewer-type">{session?.kind ?? ''}</span>
@@ -132,7 +132,7 @@ export function PubSubDialog() {
           </button>
         </div>
 
-        <div className="modal-body pubsub-body">
+        <div className="dialog-body pubsub-body">
           {!isRedis ? (
             <div className="empty-hint">Pub/Sub 只适用于 Redis 连接。</div>
           ) : (
@@ -202,7 +202,7 @@ export function PubSubDialog() {
           )}
         </div>
 
-        <div className="modal-foot">
+        <div className="dialog-footer">
           <span className="dim">最多保留最近 500 条消息</span>
           <span className="spacer" />
           <button onClick={() => setMsgs([])} disabled={msgs.length === 0}>

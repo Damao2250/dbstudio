@@ -166,6 +166,8 @@ export const api = {
     offset?: number;
     orderBy?: string;
     filter?: string;
+    /** 是否统计总行数；翻页 / 排序时传 false 复用已有 total */
+    withTotal?: boolean;
   }) =>
     invoke<DataPage>('data_page', {
       sessionId: args.sessionId,
@@ -175,6 +177,7 @@ export const api = {
       offset: args.offset ?? 0,
       orderBy: args.orderBy ?? null,
       filter: args.filter ?? null,
+      withTotal: args.withTotal ?? true,
     }),
 
   rowInsert: (sessionId: string, database: string, table: string, values: [string, CellValue][]) =>

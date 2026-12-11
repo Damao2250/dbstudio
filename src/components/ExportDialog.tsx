@@ -41,9 +41,9 @@ export function ExportDialog({
   };
 
   return (
-    <div className="modal-mask" onClick={onClose}>
+    <div className="dialog-overlay" onClick={onClose}>
       <div
-        className="modal"
+        className="dialog dialog--md"
         ref={dialogRef}
         onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => {
@@ -72,8 +72,8 @@ export function ExportDialog({
             <button onClick={pick}>浏览</button>
           </div>
         </label>
-        {err && <div className="modal-msg">{err}</div>}
-        <div className="modal-actions">
+        {err && <div className="dialog-msg">{err}</div>}
+        <div className="dialog-footer">
           <div style={{ flex: 1 }} />
           <button onClick={onClose}>取消</button>
           <button className="primary" disabled={!path} onClick={() => onExport(path, format)}>

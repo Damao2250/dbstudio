@@ -82,13 +82,13 @@ export function CommandMonitorDialog() {
   };
 
   return (
-    <div className="modal-mask" onMouseDown={() => setOpen(false)}>
+    <div className="dialog-overlay" onMouseDown={() => setOpen(false)}>
       <div
-        className="modal monitor-modal cmdmon-modal"
+        className="dialog monitor-modal cmdmon-modal"
         ref={dialogRef}
         onMouseDown={(e) => e.stopPropagation()}
       >
-        <div className="modal-head">
+        <div className="dialog-header">
           <span>
             命令监控
             <span className="viewer-type">{shown.length} 条</span>
@@ -191,7 +191,7 @@ export function CommandMonitorDialog() {
           )}
         </div>
 
-        <div className="modal-foot">
+        <div className="dialog-footer">
           <span className="hint">
             只记录用户主动执行的 SQL；内部元数据查询不会出现在这里。
           </span>

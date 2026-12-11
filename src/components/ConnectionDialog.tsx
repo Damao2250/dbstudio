@@ -113,9 +113,26 @@ export function ConnectionDialog({
   const tunnelConflict =
     !noTunnel && !!ssh?.host.trim() && !!proxy?.host.trim();
 
+  /** 保存前的基础校验：非 SQLite 必须有主机，端口必须合法 */
+  const validate = (requireName: boolean): string | null => {
+    if (requireName && !form.name.trim()) return '请填写连接名称';
+    if (isFile) {
+      if (!form.file?.trim()) return '请选择 SQLite 数据库文件';
+      return null;
+    }
+    if (!form.host.trim()) return '请填写主机地址';
+    if (!form.port || form.port < 1 || form.port > 65535) return '端口必须在 1-65535 之间';
+    return null;
+  };
+
   const test = async () => {
     if (tunnelConflict) {
       setMsg('❌ SSH 隧道和代理不能同时启用，请只保留一个');
+      return;
+    }
+    const err = validate(false);
+    if (err) {
+      setMsg(`❌ ${err}`);
       return;
     }
     setBusy(true);
@@ -133,6 +150,11 @@ export function ConnectionDialog({
   const save = async () => {
     if (tunnelConflict) {
       setMsg('❌ SSH 隧道和代理不能同时启用，请只保留一个');
+      return;
+    }
+    const err = validate(true);
+    if (err) {
+      setMsg(`❌ ${err}`);
       return;
     }
     setBusy(true);
@@ -172,9 +194,9 @@ export function ConnectionDialog({
   return (
     // 点击遮罩不关闭：连接信息（主机 / 密码 / SSH 隧道…）填一半误点一下就全丢了，
     // 只允许「取消」按钮或 Esc 关闭。
-    <div className="modal-mask">
+    <div className="dialog-overlay">
       <div
-        className="modal wide-conn"
+        className="dialog wide-conn"
         ref={dialogRef}
         onKeyDown={(e) => {
           // Enter 提交（下拉框/多行输入除外）
@@ -775,9 +797,9 @@ export function ConnectionDialog({
           </div>
         )}
 
-        {msg && <div className="modal-msg">{msg}</div>}
+        {msg && <div className="dialog-msg">{msg}</div>}
 
-        <div className="modal-actions">
+        <div className="dialog-footer">
           <button onClick={test} disabled={busy}>
             <Icon name="check" /> 测试连接
           </button>

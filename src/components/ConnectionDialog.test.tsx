@@ -464,7 +464,7 @@ describe('测试连接 / 保存', () => {
   it('测试成功显示版本', async () => {
     const { container } = render(createElement(ConnectionDialog, { onClose: vi.fn() }));
     fireEvent.click(btn(container, '测试连接'));
-    await waitFor(() => expect(container.querySelector('.modal-msg')?.textContent).toContain('8.0.45'));
+    await waitFor(() => expect(container.querySelector('.dialog-msg')?.textContent).toContain('8.0.45'));
   });
 
   it('测试失败显示错误', async () => {
@@ -472,7 +472,7 @@ describe('测试连接 / 保存', () => {
     const { container } = render(createElement(ConnectionDialog, { onClose: vi.fn() }));
     fireEvent.click(btn(container, '测试连接'));
     await waitFor(() =>
-      expect(container.querySelector('.modal-msg')?.textContent).toContain('拒绝连接'),
+      expect(container.querySelector('.dialog-msg')?.textContent).toContain('拒绝连接'),
     );
   });
 
@@ -487,7 +487,7 @@ describe('测试连接 / 保存', () => {
     });
     fireEvent.click(btn(container, '测试连接'));
     await waitFor(() =>
-      expect(container.querySelector('.modal-msg')?.textContent).toContain('SSH 隧道'),
+      expect(container.querySelector('.dialog-msg')?.textContent).toContain('SSH 隧道'),
     );
     await act(async () => resolveTest('8.0'));
   });
@@ -532,7 +532,7 @@ describe('测试连接 / 保存', () => {
     fireEvent.change(container.querySelector('input')!, { target: { value: 'x' } });
     fireEvent.click(btn(container, '保存'));
     await waitFor(() =>
-      expect(container.querySelector('.modal-msg')?.textContent).toContain('名称重复'),
+      expect(container.querySelector('.dialog-msg')?.textContent).toContain('名称重复'),
     );
     expect(onClose).not.toHaveBeenCalled();
   });
@@ -540,7 +540,7 @@ describe('测试连接 / 保存', () => {
   it('回车保存', async () => {
     const { container } = render(createElement(ConnectionDialog, { onClose: vi.fn() }));
     fireEvent.change(container.querySelector('input')!, { target: { value: 'x' } });
-    fireEvent.keyDown(container.querySelector('.modal')!, { key: 'Enter' });
+    fireEvent.keyDown(container.querySelector('.dialog')!, { key: 'Enter' });
     await waitFor(() => expect(connectionSave).toHaveBeenCalled());
   });
 
@@ -554,7 +554,7 @@ describe('测试连接 / 保存', () => {
   it('遮罩点击不关闭（避免误触丢失已填内容）', () => {
     const onClose = vi.fn();
     const { container } = render(createElement(ConnectionDialog, { onClose }));
-    fireEvent.click(container.querySelector('.modal-mask')!);
+    fireEvent.click(container.querySelector('.dialog-overlay')!);
     expect(onClose).not.toHaveBeenCalled();
   });
 
@@ -649,7 +649,7 @@ describe('证书 / 私钥浏览按钮', () => {
     );
     fireEvent.click(btns[0]);
     await waitFor(() =>
-      expect(container.querySelector('.modal-msg')?.textContent).toContain('对话框不可用'),
+      expect(container.querySelector('.dialog-msg')?.textContent).toContain('对话框不可用'),
     );
   });
 });

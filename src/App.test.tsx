@@ -138,7 +138,7 @@ describe('基础渲染', () => {
 
   it('无标签时显示欢迎页', () => {
     const { container } = render(createElement(App));
-    expect(container.querySelector('.welcome')).toBeTruthy();
+    expect(container.querySelector('.welcome-screen')).toBeTruthy();
     expect(container.textContent).toContain('新建查询');
   });
 
@@ -669,7 +669,8 @@ describe('新应用外壳', () => {
   it('渲染全局工具栏与面包屑', () => {
     const { container } = render(createElement(App));
     expect(container.querySelector('.global-toolbar')).toBeTruthy();
-    expect(container.querySelector('.breadcrumb')).toBeTruthy();
+    // 未连接时面包屑不渲染（避免和 StatusIndicator 重复显示「未连接」）
+    expect(container.querySelector('.breadcrumb')).toBeNull();
     expect(container.querySelector('.global-toolbar')?.textContent).toContain('新建查询');
   });
 

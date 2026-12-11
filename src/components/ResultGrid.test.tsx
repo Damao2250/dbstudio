@@ -375,7 +375,7 @@ describe('单元格查看器', () => {
   it('遮罩点击关闭', () => {
     const { container } = renderGrid();
     fireEvent.doubleClick(cellAt(container, 0, 1));
-    fireEvent.mouseDown(container.querySelector('.modal-mask')!);
+    fireEvent.mouseDown(container.querySelector('.dialog-overlay')!);
     expect(container.querySelector('.cell-viewer')).toBeNull();
   });
 
@@ -391,7 +391,7 @@ describe('单元格查看器', () => {
   it('复制按钮写剪贴板', async () => {
     const { container } = renderGrid();
     fireEvent.doubleClick(cellAt(container, 0, 1));
-    const btns = container.querySelectorAll('.cell-viewer .modal-foot button');
+    const btns = container.querySelectorAll('.cell-viewer .dialog-footer button');
     fireEvent.click(btns[0]);
     await vi.waitFor(() => expect(writeText).toHaveBeenCalledWith('alice'));
   });

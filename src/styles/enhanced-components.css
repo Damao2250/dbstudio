@@ -1,0 +1,211 @@
+/* ============================================================
+   DB Studio — Enhanced Interactions
+   ------------------------------------------------------------
+   只保留「增强」部分：
+   1. 对话框动画（App.css 提供布局，这里加动画）
+   2. 全局微交互（组件用原生 button/input/table）
+   3. 主题切换过渡
+   4. 性能优化 / 无障碍 / 打印
+
+   注意：.dialog 的基础布局和各对话框宽度由 App.css 提供，
+   这里不再重复定义，避免覆盖 App.css 里更精确的值。
+   ============================================================ */
+
+/* ============================================================
+   对话框动画
+   ============================================================ */
+
+.dialog-overlay {
+  animation: fadeIn var(--anim-duration-normal) var(--anim-ease-ease-out);
+}
+
+.dialog {
+  animation: scaleIn var(--anim-duration-normal) var(--anim-ease-bounce);
+}
+
+/* ============================================================
+   全局微交互增强
+   组件用原生 button/input/table，这里统一增强
+   ============================================================ */
+
+/* 按钮：波纹 + 提升 */
+button {
+  position: relative;
+  overflow: hidden;
+  transition: all var(--anim-duration-fast) var(--anim-ease-ease-out);
+}
+
+button::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 0;
+  height: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.1);
+  transform: translate(-50%, -50%);
+  transition: width var(--anim-duration-slow), height var(--anim-duration-slow);
+  pointer-events: none;
+}
+
+button:active:not(:disabled)::before {
+  width: 300px;
+  height: 300px;
+}
+
+button:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-level-2);
+}
+
+button:active:not(:disabled) {
+  transform: translateY(0) scale(0.98);
+}
+
+button.primary:hover:not(:disabled) {
+  box-shadow: var(--shadow-level-3);
+  transform: translateY(-2px);
+}
+
+/* 输入框：聚焦提升 */
+input,
+select,
+textarea {
+  transition: all var(--anim-duration-fast) var(--anim-ease-ease-out);
+}
+
+input:hover:not(:disabled):not(:focus),
+select:hover:not(:disabled):not(:focus),
+textarea:hover:not(:disabled):not(:focus) {
+  border-color: var(--border-strong);
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  transform: translateY(-1px);
+  box-shadow: 0 0 0 3px var(--ui-accent-subtle), var(--shadow-level-2);
+}
+
+/* 表格：行悬停 */
+tbody tr {
+  transition: background var(--anim-duration-fast) var(--anim-ease-ease-out);
+}
+
+tbody tr:hover {
+  background: var(--row-hover);
+}
+
+/* 树节点 */
+.tree .row {
+  transition: background var(--anim-duration-fast) var(--anim-ease-ease-out);
+}
+
+.tree .row:hover {
+  background: var(--bg-hover);
+}
+
+/* 标签页 */
+.tab {
+  transition: background var(--anim-duration-fast) var(--anim-ease-ease-out);
+}
+
+/* 右键菜单 */
+.ctx-menu {
+  animation: scaleIn var(--anim-duration-fast) var(--anim-ease-ease-out);
+  box-shadow: var(--shadow-level-4);
+}
+
+.ctx-menu .row {
+  transition: background var(--anim-duration-fast) var(--anim-ease-ease-out);
+}
+
+.ctx-menu .row:hover {
+  background: var(--bg-hover);
+}
+
+/* 图标按钮 */
+.icon-btn {
+  transition: all var(--anim-duration-fast) var(--anim-ease-ease-out);
+}
+
+.icon-btn:hover:not(:disabled) {
+  transform: scale(1.1);
+}
+
+/* 徽章 */
+.db-badge {
+  transition: transform var(--anim-duration-fast) var(--anim-ease-ease-out);
+}
+
+.db-badge:hover {
+  transform: scale(1.1);
+}
+
+/* ============================================================
+   主题切换过渡
+   ============================================================ */
+
+.dialog,
+.sidebar,
+.statusbar,
+.toolbar,
+.tabbar,
+button,
+input,
+select,
+textarea {
+  transition: background-color var(--anim-duration-fast) var(--anim-ease-ease-out),
+              border-color var(--anim-duration-fast) var(--anim-ease-ease-out),
+              color var(--anim-duration-fast) var(--anim-ease-ease-out);
+}
+
+/* ============================================================
+   性能优化
+   ============================================================ */
+
+.dialog,
+.sidebar,
+.tab {
+  will-change: transform;
+  transform: translateZ(0);
+}
+
+.dialog-overlay {
+  contain: layout style paint;
+}
+
+/* ============================================================
+   无障碍
+   ============================================================ */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ============================================================
+   打印
+   ============================================================ */
+
+@media print {
+  .sidebar,
+  .statusbar,
+  .global-toolbar,
+  .tabbar,
+  .dialog-overlay {
+    display: none !important;
+  }
+
+  .dialog {
+    position: static !important;
+    box-shadow: none !important;
+    border: 1px solid #000 !important;
+  }
+}

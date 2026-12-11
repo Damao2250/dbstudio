@@ -1,0 +1,125 @@
+/* ============================================================
+   WelcomeScreen Component Styles
+   ============================================================ */
+
+.welcome-screen {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  padding: var(--ui-space-7);
+  background: var(--ui-bg-canvas);
+}
+
+.welcome-screen__content {
+  max-width: 600px;
+  width: 100%;
+}
+
+/* ---- Logo Section ---- */
+.welcome-screen__logo {
+  text-align: center;
+  margin-bottom: var(--ui-space-7);
+}
+
+.welcome-screen__logo-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  margin-bottom: var(--ui-space-4);
+  font-size: 32px;
+  background: linear-gradient(135deg, var(--ui-accent), var(--ui-info));
+  border-radius: var(--ui-radius-lg);
+  box-shadow: var(--ui-shadow-2);
+  color: white;
+}
+
+.welcome-screen__title {
+  margin: 0 0 var(--ui-space-2) 0;
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--ui-text-primary);
+}
+
+.welcome-screen__subtitle {
+  margin: 0;
+  font-size: var(--ui-font-ui-lg);
+  color: var(--ui-text-secondary);
+}
+
+/* ---- Features Section ---- */
+.welcome-screen__features {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: var(--ui-space-4);
+  margin-bottom: var(--ui-space-7);
+}
+
+.welcome-screen__feature {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ui-space-3);
+  padding: var(--ui-space-4);
+  background: var(--ui-bg-surface);
+  border: 1px solid var(--ui-border-subtle);
+  border-radius: var(--ui-radius-md);
+  transition: all var(--ui-motion-fast) var(--ui-ease-out);
+}
+
+.welcome-screen__feature:hover {
+  background: var(--ui-bg-elevated);
+  border-color: var(--ui-border-default);
+  transform: translateY(-2px);
+  box-shadow: var(--ui-shadow-1);
+}
+
+.welcome-screen__feature svg {
+  flex-shrink: 0;
+  color: var(--ui-accent);
+}
+
+.welcome-screen__feature h3 {
+  margin: 0 0 var(--ui-space-1) 0;
+  font-size: var(--ui-font-ui);
+  font-weight: 600;
+  color: var(--ui-text-primary);
+}
+
+.welcome-screen__feature p {
+  margin: 0;
+  font-size: 11px;
+  color: var(--ui-text-secondary);
+  line-height: 1.4;
+}
+
+/* ---- Actions Section ---- */
+.welcome-screen__actions {
+  display: flex;
+  gap: var(--ui-space-3);
+  justify-content: center;
+  margin-bottom: var(--ui-space-6);
+}
+
+/* ---- Shortcuts Section ---- */
+.welcome-screen__shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ui-space-4);
+  justify-content: center;
+  padding-top: var(--ui-space-5);
+  border-top: 1px solid var(--ui-border-subtle);
+}
+
+.welcome-screen__shortcut {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-2);
+  font-size: 11px;
+  color: var(--ui-text-tertiary);
+}
+
+.welcome-screen__shortcut kbd {
+  min-width: 20px;
+}

@@ -192,16 +192,16 @@ export function DataSyncDialog() {
 
 
   return (
-    <div className="modal-mask" onMouseDown={() => !busy && setOpen(false)}>
-      <div className="modal dsync-modal" ref={dialogRef} onMouseDown={(e) => e.stopPropagation()}>
-        <div className="modal-head">
+    <div className="dialog-overlay" onMouseDown={() => !busy && setOpen(false)}>
+      <div className="dialog dsync-modal" ref={dialogRef} onMouseDown={(e) => e.stopPropagation()}>
+        <div className="dialog-header">
           <span>数据同步</span>
           <button className="icon-btn" onClick={() => !busy && setOpen(false)}>
             <Icon name="close" size={14} />
           </button>
         </div>
 
-        <div className="modal-body dsync-body">
+        <div className="dialog-body dsync-body">
           <div className="dsync-grid">
             <div className="dsync-side">
               <div className="dsync-title">源（以此为准）</div>
@@ -384,7 +384,7 @@ export function DataSyncDialog() {
           )}
         </div>
 
-        <div className="modal-foot">
+        <div className="dialog-footer">
           <span className="hint">按主键比对，只同步两边都有的列</span>
           <span className="spacer" />
           <button onClick={() => setOpen(false)} disabled={busy}>

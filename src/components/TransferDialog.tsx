@@ -231,8 +231,8 @@ export function TransferDialog({
   const dialogRef = useDialogKeys(onClose, false);
 
   return (
-    <div className="modal-mask" onClick={running ? undefined : close}>
-      <div className="modal transfer-modal" ref={dialogRef} onClick={(e) => e.stopPropagation()}>
+    <div className="dialog-overlay" onClick={running ? undefined : close}>
+      <div className="dialog transfer-modal" ref={dialogRef} onClick={(e) => e.stopPropagation()}>
         <h3>
           <Icon name="upload" size={13} /> 数据传输
         </h3>
@@ -445,7 +445,7 @@ export function TransferDialog({
           </div>
         )}
 
-        <div className="modal-actions">
+        <div className="dialog-footer">
           <button onClick={start} disabled={running || !sourceSql || !tgtTable} className="primary">
             <Icon name="play" /> 开始传输
           </button>

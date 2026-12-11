@@ -205,7 +205,7 @@ describe('TableDesigner', () => {
       createElement(TableDesigner, { db: 'shop', table: 'nope', onClose: vi.fn() }),
     );
     await waitFor(() =>
-      expect(container.querySelector('.modal-msg')?.textContent).toContain('表不存在'),
+      expect(container.querySelector('.dialog-msg')?.textContent).toContain('表不存在'),
     );
   });
 
@@ -250,7 +250,7 @@ describe('TableDesigner', () => {
     await waitFor(() => expect(container.querySelectorAll('.designer-row').length).toBeGreaterThan(1));
     fireEvent.click(btn(container, '预览 SQL')!);
     await waitFor(() =>
-      expect(container.querySelector('.modal-msg')?.textContent).toContain('没有需要执行的变更'),
+      expect(container.querySelector('.dialog-msg')?.textContent).toContain('没有需要执行的变更'),
     );
   });
 
@@ -260,7 +260,7 @@ describe('TableDesigner', () => {
     fireEvent.change(container.querySelector('input')!, { target: { value: 't' } });
     fireEvent.click(btn(container, '预览 SQL')!);
     await waitFor(() =>
-      expect(container.querySelector('.modal-msg')?.textContent).toContain('语法错误'),
+      expect(container.querySelector('.dialog-msg')?.textContent).toContain('语法错误'),
     );
   });
 
@@ -272,7 +272,7 @@ describe('TableDesigner', () => {
     await waitFor(() => expect(container.querySelectorAll('.designer-row').length).toBeGreaterThan(1));
     fireEvent.click(btn(container, '执行变更')!);
     await waitFor(() => expect(sqlExec).toHaveBeenCalled());
-    expect(container.querySelector('.modal-msg')?.textContent).toContain('已执行');
+    expect(container.querySelector('.dialog-msg')?.textContent).toContain('已执行');
     // 成功后 600ms 自动关闭
     await waitFor(() => expect(onClose).toHaveBeenCalled(), { timeout: 3000 });
   });
@@ -285,7 +285,7 @@ describe('TableDesigner', () => {
     await waitFor(() => expect(container.querySelectorAll('.designer-row').length).toBeGreaterThan(1));
     fireEvent.click(btn(container, '执行变更')!);
     await waitFor(() =>
-      expect(container.querySelector('.modal-msg')?.textContent).toContain('权限不足'),
+      expect(container.querySelector('.dialog-msg')?.textContent).toContain('权限不足'),
     );
   });
 

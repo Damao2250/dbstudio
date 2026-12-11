@@ -395,11 +395,38 @@ export function ResultGrid({
 
   const items = virtualizer.getVirtualItems();
 
+  /**
+   * 粘贴：从 Excel / 其他表格复制的是 TSV，按行/列从当前光标位置填充。
+   * 每个单元格走 onCommit（和手动编辑一致，依赖主键生成 UPDATE）。
+   */
+  const handlePaste = (e: React.ClipboardEvent<HTMLDivElement>) => {
+    if (!editable || !onCommit || !cursor || edit) return;
+    const text = e.clipboardData.getData('text/plain');
+    if (!text) return;
+    e.preventDefault();
+    const lines = text.replace(/\r\n/g, '\n').split('\n');
+    // 末尾空行（Excel 复制常见）去掉
+    while (lines.length && lines[lines.length - 1] === '') lines.pop();
+    if (!lines.length) return;
+    lines.forEach((line, dr) => {
+      const cells = line.split('\t');
+      cells.forEach((val, dc) => {
+        const r = cursor.r + dr;
+        const c = cursor.c + dc;
+        if (r >= rows.length || c >= cols.length) return;
+        const origCol = cols[c]?.i;
+        if (origCol === undefined) return;
+        onCommit(r, origCol, val);
+      });
+    });
+  };
+
   return (
     <div
       className="grid-scroll"
       ref={parentRef}
       tabIndex={0}
+      onPaste={handlePaste}
       onWheel={(e) => {
         if (!(e.ctrlKey || e.metaKey)) return;
         e.preventDefault();
@@ -907,9 +934,9 @@ export function ResultGrid({
       )}
 
       {viewer && (
-        <div className="modal-mask" onMouseDown={() => setViewer(null)}>
-          <div className="modal cell-viewer" ref={viewerRef} onMouseDown={(e) => e.stopPropagation()}>
-            <div className="modal-head">
+        <div className="dialog-overlay" onMouseDown={() => setViewer(null)}>
+          <div className="dialog cell-viewer" ref={viewerRef} onMouseDown={(e) => e.stopPropagation()}>
+            <div className="dialog-header">
               <span>
                 {viewer.col.name}
                 <span className="viewer-type">{viewer.col.type_name}</span>
@@ -939,7 +966,7 @@ export function ResultGrid({
               value={viewer.value?.t === 'Null' ? '' : cellText(viewer.value)}
               spellCheck={false}
             />
-            <div className="modal-foot">
+            <div className="dialog-footer">
               <span className="spacer" />
               <button
                 onClick={() => {

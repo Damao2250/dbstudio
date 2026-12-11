@@ -55,9 +55,9 @@ export function QueryParamsDialog() {
   };
 
   return (
-    <div className="modal-mask" onClick={() => resolve(null)}>
+    <div className="dialog-overlay" onClick={() => resolve(null)}>
       <div
-        className="modal confirm-modal param-modal"
+        className="dialog confirm-modal param-modal"
         onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => {
           if (e.key === 'Escape') {
@@ -109,7 +109,7 @@ export function QueryParamsDialog() {
           ))}
         </div>
 
-        <div className="modal-actions">
+        <div className="dialog-footer">
           <div style={{ flex: 1 }} />
           <button onClick={() => resolve(null)}>取消</button>
           <button className="primary" onClick={confirm}>

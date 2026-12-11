@@ -1104,7 +1104,7 @@ describe('DictionaryDialog', () => {
     fireEvent.click(btn(container, '下一步')!);
     await waitFor(() => expect(dictionaryPreview).toHaveBeenCalled());
     expect(container.querySelector('.dict-preview-frame')).toBeTruthy();
-    const exportBtn = [...container.querySelectorAll('.modal-foot button')].find(
+    const exportBtn = [...container.querySelectorAll('.dialog-footer button')].find(
       (b) => b.textContent?.trim() === '导出',
     ) as HTMLElement;
     fireEvent.click(exportBtn);

@@ -770,15 +770,15 @@ function ModelCompareDialog({
     change === 'added' ? '新增' : change === 'removed' ? '删除' : change === 'changed' ? '修改' : '一致';
 
   return (
-    <div className="modal-mask" onMouseDown={onClose}>
-      <div className="modal model-diff-modal" ref={ref} onMouseDown={(e) => e.stopPropagation()}>
-        <div className="modal-head">
+    <div className="dialog-overlay" onMouseDown={onClose}>
+      <div className="dialog model-diff-modal" ref={ref} onMouseDown={(e) => e.stopPropagation()}>
+        <div className="dialog-header">
           <span>比较模型</span>
           <button className="icon-btn" onClick={onClose} title="关闭 (Esc)">
             <Icon name="close" size={14} />
           </button>
         </div>
-        <div className="modal-body">
+        <div className="dialog-body">
           <div className="model-diff-toolbar">
             <span className="dim">当前：{current.name}</span>
             <span className="dim">对比：</span>
@@ -847,7 +847,7 @@ function ModelCompareDialog({
             <div className="empty-hint">选择另一个模型，点击「开始比较」。</div>
           )}
         </div>
-        <div className="modal-foot">
+        <div className="dialog-footer">
           <span className="spacer" />
           <button onClick={onClose}>关闭</button>
         </div>
@@ -886,15 +886,15 @@ function ModelConvertDialog({
   };
 
   return (
-    <div className="modal-mask" onMouseDown={onClose}>
-      <div className="modal model-convert-modal" ref={ref} onMouseDown={(e) => e.stopPropagation()}>
-        <div className="modal-head">
+    <div className="dialog-overlay" onMouseDown={onClose}>
+      <div className="dialog model-convert-modal" ref={ref} onMouseDown={(e) => e.stopPropagation()}>
+        <div className="dialog-header">
           <span>转换模型</span>
           <button className="icon-btn" onClick={onClose} title="关闭 (Esc)">
             <Icon name="close" size={14} />
           </button>
         </div>
-        <div className="modal-body">
+        <div className="dialog-body">
           <div className="dict-hint">
             转换只修改模型文档，不会改动数据库。概念模型会清空字段类型；物理模型会为缺失类型补默认类型。
           </div>
@@ -910,7 +910,7 @@ function ModelConvertDialog({
           </label>
           {err && <div className="dlg-err">{err}</div>}
         </div>
-        <div className="modal-foot">
+        <div className="dialog-footer">
           <span className="spacer" />
           <button onClick={onClose} disabled={busy}>
             取消
@@ -952,15 +952,15 @@ function ModelSqlDialog({ current, onClose }: { current: ModelDoc; onClose: () =
   }, [current, dialect]);
 
   return (
-    <div className="modal-mask" onMouseDown={onClose}>
-      <div className="modal model-sql-modal" ref={ref} onMouseDown={(e) => e.stopPropagation()}>
-        <div className="modal-head">
+    <div className="dialog-overlay" onMouseDown={onClose}>
+      <div className="dialog model-sql-modal" ref={ref} onMouseDown={(e) => e.stopPropagation()}>
+        <div className="dialog-header">
           <span>导出 SQL</span>
           <button className="icon-btn" onClick={onClose} title="关闭 (Esc)">
             <Icon name="close" size={14} />
           </button>
         </div>
-        <div className="modal-body">
+        <div className="dialog-body">
           <div className="model-diff-toolbar">
             <span className="dim">方言</span>
             <select value={dialect} onChange={(e) => setDialect(e.target.value)}>
@@ -986,7 +986,7 @@ function ModelSqlDialog({ current, onClose }: { current: ModelDoc; onClose: () =
           {err && <div className="dlg-err">{err}</div>}
           <pre className="model-sql-pre">{busy ? '生成中…' : sql}</pre>
         </div>
-        <div className="modal-foot">
+        <div className="dialog-footer">
           <span className="spacer" />
           <button onClick={onClose}>关闭</button>
         </div>

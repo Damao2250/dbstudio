@@ -168,48 +168,6 @@ export function DataView({ tab }: { tab: Tab }) {
         </div>
 
         <div className="spacer" />
-
-        <div className="tb-group tb-group-plain">
-          <div className="tb-group-body">
-            <input
-              className="filter-input"
-              placeholder="WHERE 条件，如 id > 100 AND name LIKE 'a%'"
-              value={filter}
-              onChange={(e) => setFilter(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') void loadData(tab.id, { filter, offset: 0 });
-              }}
-            />
-            <button
-              className="tb-compact"
-              onClick={() => loadData(tab.id, { filter, offset: 0 })}
-              title="应用 WHERE"
-            >
-              <Icon name="filter" size={13} /> 应用
-            </button>
-            <button
-              className={`tb-compact ${countConds(d.advFilter) > 0 ? 'on' : ''}`}
-              onClick={() => setAdvOpen(true)}
-              title="高级筛选：AND / OR 任意嵌套"
-            >
-              <Icon name="sort" size={13} /> 高级筛选
-              {countConds(d.advFilter) > 0 && (
-                <span className="tb-badge">{countConds(d.advFilter)}</span>
-              )}
-            </button>
-            <select
-              value={d.limit}
-              onChange={(e) => loadData(tab.id, { limit: Number(e.target.value), offset: 0 })}
-              title="每页行数"
-            >
-              {[50, 100, 200, 500, 1000].map((n) => (
-                <option key={n} value={n}>
-                  {n} 行/页
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
       </div>
 
       {d.loading && <div className="loading-bar" />}
@@ -220,8 +178,50 @@ export function DataView({ tab }: { tab: Tab }) {
         </div>
       )}
 
-      <div className="sql-hint" title={d.sql}>
-        {d.sql}
+      {/* SQL 预览 + 筛选条：筛选控件从工具栏移到这里，避免工具栏在窄窗口下挤爆 */}
+      <div className="sql-hint-row">
+        <div className="sql-hint" title={d.sql}>
+          {d.sql}
+        </div>
+        <div className="filter-bar">
+          <input
+            className="filter-input"
+            placeholder="WHERE 条件，如 id > 100 AND name LIKE 'a%'"
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') void loadData(tab.id, { filter, offset: 0 });
+            }}
+          />
+          <button
+            className="tb-compact"
+            onClick={() => loadData(tab.id, { filter, offset: 0 })}
+            title="应用 WHERE"
+          >
+            <Icon name="filter" size={13} /> 应用
+          </button>
+          <button
+            className={`tb-compact ${countConds(d.advFilter) > 0 ? 'on' : ''}`}
+            onClick={() => setAdvOpen(true)}
+            title="高级筛选：AND / OR 任意嵌套"
+          >
+            <Icon name="sort" size={13} /> 高级筛选
+            {countConds(d.advFilter) > 0 && (
+              <span className="tb-badge">{countConds(d.advFilter)}</span>
+            )}
+          </button>
+          <select
+            value={d.limit}
+            onChange={(e) => loadData(tab.id, { limit: Number(e.target.value), offset: 0 })}
+            title="每页行数"
+          >
+            {[50, 100, 200, 500, 1000].map((n) => (
+              <option key={n} value={n}>
+                {n} 行/页
+              </option>
+            ))}
+          </select>
+        </div>
       </div>
 
       {chartOpen && (
@@ -379,9 +379,9 @@ export function DataView({ tab }: { tab: Tab }) {
       />
 
       {insertOpen && (
-        <div className="modal-mask" onClick={() => setInsertOpen(false)}>
+        <div className="dialog-overlay" onClick={() => setInsertOpen(false)}>
           <div
-            className="modal"
+            className="dialog"
             ref={insertRef}
             onClick={(e) => e.stopPropagation()}
             onKeyDown={(e) => {
@@ -409,7 +409,7 @@ export function DataView({ tab }: { tab: Tab }) {
                 </label>
               ))}
             </div>
-            <div className="modal-actions">
+            <div className="dialog-footer">
               <div style={{ flex: 1 }} />
               <button onClick={() => setInsertOpen(false)}>取消</button>
               <button

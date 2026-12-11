@@ -43,7 +43,7 @@ describe('确认框', () => {
       void confirmDialog({ title: 't', message: 'm' });
     });
     await waitFor(() => expect(container.querySelector('.confirm-modal')).toBeTruthy());
-    const btns = [...container.querySelectorAll('.modal-actions button')].map((b) => b.textContent);
+    const btns = [...container.querySelectorAll('.dialog-footer button')].map((b) => b.textContent);
     expect(btns).toEqual(['取消', '确定']);
   });
 
@@ -53,7 +53,7 @@ describe('确认框', () => {
       void confirmDialog({ title: 't', message: 'm', okText: '删除', cancelText: '留下' });
     });
     await waitFor(() => expect(container.querySelector('.confirm-modal')).toBeTruthy());
-    const btns = [...container.querySelectorAll('.modal-actions button')].map((b) => b.textContent);
+    const btns = [...container.querySelectorAll('.dialog-footer button')].map((b) => b.textContent);
     expect(btns).toEqual(['留下', '删除']);
   });
 
@@ -63,7 +63,7 @@ describe('确认框', () => {
       void confirmDialog({ title: 't', message: 'm', danger: true });
     });
     await waitFor(() => expect(container.querySelector('.confirm-modal')).toBeTruthy());
-    const ok = [...container.querySelectorAll('.modal-actions button')][1];
+    const ok = [...container.querySelectorAll('.dialog-footer button')][1];
     expect(ok.className).toContain('danger');
   });
 
@@ -74,7 +74,7 @@ describe('确认框', () => {
       void confirmDialog({ title: 't', message: 'm' }).then((v) => (result = v));
     });
     await waitFor(() => expect(container.querySelector('.confirm-modal')).toBeTruthy());
-    fireEvent.click([...container.querySelectorAll('.modal-actions button')][1]);
+    fireEvent.click([...container.querySelectorAll('.dialog-footer button')][1]);
     await waitFor(() => expect(result).toBe(true));
   });
 
@@ -85,7 +85,7 @@ describe('确认框', () => {
       void confirmDialog({ title: 't', message: 'm' }).then((v) => (result = v));
     });
     await waitFor(() => expect(container.querySelector('.confirm-modal')).toBeTruthy());
-    fireEvent.click([...container.querySelectorAll('.modal-actions button')][0]);
+    fireEvent.click([...container.querySelectorAll('.dialog-footer button')][0]);
     await waitFor(() => expect(result).toBe(false));
   });
 
@@ -96,7 +96,7 @@ describe('确认框', () => {
       void confirmDialog({ title: 't', message: 'm' }).then((v) => (result = v));
     });
     await waitFor(() => expect(container.querySelector('.confirm-modal')).toBeTruthy());
-    fireEvent.click(container.querySelector('.modal-mask')!);
+    fireEvent.click(container.querySelector('.dialog-overlay')!);
     await waitFor(() => expect(result).toBe(false));
   });
 
@@ -142,7 +142,7 @@ describe('确认框', () => {
       void confirmDialog({ title: 't', message: 'm' });
     });
     await waitFor(() => expect(container.querySelector('.confirm-modal')).toBeTruthy());
-    fireEvent.click([...container.querySelectorAll('.modal-actions button')][1]);
+    fireEvent.click([...container.querySelectorAll('.dialog-footer button')][1]);
     await waitFor(() => expect(container.querySelector('.confirm-modal')).toBeNull());
   });
 
@@ -221,7 +221,7 @@ describe('关于', () => {
       useUi.getState().setAboutOpen(true);
     });
     await waitFor(() => expect(container.textContent).toContain('关于 DB Studio'));
-    const close = [...container.querySelectorAll('.modal-actions button')].find(
+    const close = [...container.querySelectorAll('.dialog-footer button')].find(
       (b) => b.textContent === '关闭',
     ) as HTMLElement;
     fireEvent.click(close);
@@ -234,7 +234,7 @@ describe('关于', () => {
       useUi.getState().setAboutOpen(true);
     });
     await waitFor(() => expect(container.textContent).toContain('关于 DB Studio'));
-    fireEvent.click(container.querySelector('.modal-mask')!);
+    fireEvent.click(container.querySelector('.dialog-overlay')!);
     await waitFor(() => expect(useUi.getState().aboutOpen).toBe(false));
   });
 });

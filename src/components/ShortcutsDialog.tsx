@@ -65,15 +65,15 @@ const GROUPS: { title: string; items: [string, string][] }[] = [
 export function ShortcutsDialog({ onClose }: { onClose: () => void }) {
   const ref = useDialogKeys(onClose);
   return (
-    <div className="modal-mask" onMouseDown={onClose}>
-      <div className="modal shortcuts-modal" ref={ref} onMouseDown={(e) => e.stopPropagation()}>
-        <div className="modal-head">
+    <div className="dialog-overlay" onMouseDown={onClose}>
+      <div className="dialog shortcuts-modal" ref={ref} onMouseDown={(e) => e.stopPropagation()}>
+        <div className="dialog-header">
           <span>键盘快捷键</span>
           <button className="icon-btn" onClick={onClose} title="关闭 (Esc)">
             <Icon name="close" size={14} />
           </button>
         </div>
-        <div className="modal-body shortcuts-body">
+        <div className="dialog-body shortcuts-body">
           {GROUPS.map((g) => (
             <div key={g.title} className="sc-group">
               <div className="sc-title">{g.title}</div>
@@ -86,7 +86,7 @@ export function ShortcutsDialog({ onClose }: { onClose: () => void }) {
             </div>
           ))}
         </div>
-        <div className="modal-foot">
+        <div className="dialog-footer">
           <span className="spacer" />
           <button className="primary" onClick={onClose}>
             知道了

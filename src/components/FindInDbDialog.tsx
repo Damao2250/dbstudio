@@ -92,9 +92,9 @@ export function FindInDbDialog({ db, onClose }: { db: string; onClose: () => voi
   };
 
   return (
-    <div className="modal-mask" onMouseDown={() => !busy && onClose()}>
-      <div className="modal find-modal" ref={dialogRef} onMouseDown={(e) => e.stopPropagation()}>
-        <div className="modal-head">
+    <div className="dialog-overlay" onMouseDown={() => !busy && onClose()}>
+      <div className="dialog dialog--lg find-modal" ref={dialogRef} onMouseDown={(e) => e.stopPropagation()}>
+        <div className="dialog-header">
           <span>
             在数据库中查找
             <span className="viewer-type">{target || '—'}</span>
@@ -104,7 +104,7 @@ export function FindInDbDialog({ db, onClose }: { db: string; onClose: () => voi
           </button>
         </div>
 
-        <div className="modal-body find-body">
+        <div className="dialog-body find-body">
           <div className="find-bar">
             <select
               value={target}
@@ -228,7 +228,7 @@ export function FindInDbDialog({ db, onClose }: { db: string; onClose: () => voi
           )}
         </div>
 
-        <div className="modal-foot">
+        <div className="dialog-footer">
           <span className="hint">结果点击可直接打开对应对象</span>
           <span className="spacer" />
           <button onClick={onClose} disabled={busy}>

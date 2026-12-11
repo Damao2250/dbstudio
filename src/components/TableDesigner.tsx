@@ -28,11 +28,23 @@ export function TableDesigner({
   const session = useApp((s) => s.session);
   const loadDatabases = useApp((s) => s.loadDatabases);
   const refreshTables = useApp((s) => s.refreshTables);
+  /**
+   * 外键可编辑性：
+   * - 新建表：支持外键的库都能在 CREATE TABLE 里定义（含 SQLite）
+   * - 修改表：需要 ALTER TABLE ADD CONSTRAINT（SQLite 不支持，且它不保存约束名）
+   */
+  const fkSupported =
+    !!session &&
+    ['mysql', 'mariadb', 'postgres', 'gauss', 'sqlserver', 'oracle', 'dm'].includes(
+      session.kind,
+    );
+  const fkEditable = fkSupported && (!table || session?.kind !== 'sqlite');
 
   const [spec, setSpec] = useState<TableSpec>({
     name: table ?? '',
     columns: [emptyCol()],
     indexes: [],
+    foreign_keys: [],
     comment: null,
     engine: null,
     charset: null,
@@ -41,6 +53,8 @@ export function TableDesigner({
   const [preview, setPreview] = useState<string[]>([]);
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  /** 可引用的表清单（用于外键下拉） */
+  const [allTables, setAllTables] = useState<string[]>([]);
 
   useEffect(() => {
     if (!table || !session) return;
@@ -50,6 +64,14 @@ export function TableDesigner({
           api.metaColumns(session.session_id, db, table),
           api.metaIndexes(session.session_id, db, table),
         ]);
+        // 外键单独加载：失败不影响主流程（旧 mock / 不支持外键的库）
+        let fks: { name: string; table: string; column: string; ref_table: string; ref_column: string }[] = [];
+        try {
+          const r = await api.metaForeignKeys(session.session_id, db);
+          fks = Array.isArray(r) ? r : [];
+        } catch {
+          fks = [];
+        }
         const s: TableSpec = {
           name: table,
           columns: cols.map((c) => ({
@@ -70,6 +92,17 @@ export function TableDesigner({
             primary: i.primary,
             dropped: false,
           })),
+          foreign_keys: fks
+            .filter((f) => f.table === table)
+            .map((f) => ({
+              name: f.name,
+              column: f.column,
+              ref_table: f.ref_table,
+              ref_column: f.ref_column,
+              on_delete: null,
+              on_update: null,
+              dropped: false,
+            })),
           comment: null,
           engine: null,
           charset: null,
@@ -81,6 +114,15 @@ export function TableDesigner({
       }
     })();
   }, [db, table, session]);
+
+  // 加载可引用表清单（外键下拉用）
+  useEffect(() => {
+    if (!session) return;
+    void Promise.resolve()
+      .then(() => api.metaTables(session.session_id, db))
+      .then((ts) => setAllTables(ts.map((t) => t.name)))
+      .catch(() => setAllTables([]));
+  }, [db, session]);
 
   const updCol = (i: number, patch: Partial<ColumnSpec>) => {
     const columns = spec.columns.map((c, idx) => (idx === i ? { ...c, ...patch } : c));
@@ -131,8 +173,8 @@ export function TableDesigner({
   const dialogRef = useDialogKeys(onClose, busy);
 
   return (
-    <div className="modal-mask" onClick={() => !busy && onClose()}>
-      <div className="modal wide" ref={dialogRef} onClick={(e) => e.stopPropagation()}>
+    <div className="dialog-overlay" onClick={() => !busy && onClose()}>
+      <div className="dialog wide" ref={dialogRef} onClick={(e) => e.stopPropagation()}>
         <h3>{table ? `设计表 · ${db}.${table}` : `新建表 · ${db}`}</h3>
 
         <label>
@@ -215,6 +257,137 @@ export function TableDesigner({
           </button>
         </div>
 
+        {/* 外键 */}
+        <div className="designer-idx">
+          <div className="designer-head">
+            <span style={{ width: 140 }}>外键名</span>
+            <span style={{ width: 120 }}>本表列</span>
+            <span style={{ width: 140 }}>引用表</span>
+            <span style={{ width: 120 }}>引用列</span>
+            <span style={{ width: 100 }}>ON DELETE</span>
+            <span style={{ width: 100 }}>ON UPDATE</span>
+            <span style={{ width: 28 }} />
+          </div>
+          {spec.foreign_keys
+            .filter((f) => !f.dropped)
+            .map((fk) => {
+              const i = spec.foreign_keys.indexOf(fk);
+              const upd = (patch: Partial<typeof fk>) => {
+                const foreign_keys = spec.foreign_keys.map((x, xi) =>
+                  xi === i ? { ...x, ...patch } : x,
+                );
+                setSpec({ ...spec, foreign_keys });
+              };
+              const actions = ['', 'CASCADE', 'SET NULL', 'RESTRICT', 'NO ACTION'];
+              return (
+                <div className="designer-row" key={i}>
+                  <input
+                    style={{ width: 140 }}
+                    value={fk.name}
+                    placeholder="fk_name"
+                    onChange={(e) => upd({ name: e.target.value })}
+                  />
+                  <input
+                    style={{ width: 120 }}
+                    value={fk.column}
+                    placeholder="列名"
+                    onChange={(e) => upd({ column: e.target.value })}
+                  />
+                  <select
+                    style={{ width: 140 }}
+                    value={fk.ref_table}
+                    onChange={(e) => upd({ ref_table: e.target.value })}
+                  >
+                    <option value="">选择表…</option>
+                    {allTables.map((t) => (
+                      <option key={t} value={t}>
+                        {t}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    style={{ width: 120 }}
+                    value={fk.ref_column}
+                    placeholder="id"
+                    onChange={(e) => upd({ ref_column: e.target.value })}
+                  />
+                  <select
+                    style={{ width: 100 }}
+                    value={fk.on_delete ?? ''}
+                    onChange={(e) => upd({ on_delete: e.target.value || null })}
+                  >
+                    {actions.map((a) => (
+                      <option key={a} value={a}>
+                        {a || '默认'}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    style={{ width: 100 }}
+                    value={fk.on_update ?? ''}
+                    onChange={(e) => upd({ on_update: e.target.value || null })}
+                  >
+                    {actions.map((a) => (
+                      <option key={a} value={a}>
+                        {a || '默认'}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    className="icon-btn"
+                    title="删除外键"
+                    onClick={() =>
+                      setSpec({
+                        ...spec,
+                        foreign_keys: spec.foreign_keys.map((x, xi) =>
+                          xi === i ? { ...x, dropped: true } : x,
+                        ),
+                      })
+                    }
+                  >
+                    ✕
+                  </button>
+                </div>
+              );
+            })}
+          <button
+            disabled={!fkEditable}
+            title={
+              fkEditable
+                ? '添加外键'
+                : !fkSupported
+                  ? '当前数据源不支持外键'
+                  : 'SQLite 不支持 ALTER TABLE 加外键，只能在新建表时定义'
+            }
+            onClick={() =>
+              setSpec({
+                ...spec,
+                foreign_keys: [
+                  ...spec.foreign_keys,
+                  {
+                    name: `fk_${spec.name || 'table'}_${spec.foreign_keys.length + 1}`,
+                    column: '',
+                    ref_table: '',
+                    ref_column: 'id',
+                    on_delete: null,
+                    on_update: null,
+                    dropped: false,
+                  },
+                ],
+              })
+            }
+          >
+            ＋ 添加外键
+          </button>
+          {!fkEditable && (
+            <span className="hint" style={{ fontSize: 11, marginLeft: 8 }}>
+              {!fkSupported
+                ? '当前数据源不支持外键'
+                : 'SQLite 只能在新建表时定义外键'}
+            </span>
+          )}
+        </div>
+
         {spec.indexes.length > 0 && (
           <div className="designer-idx">
             <div className="designer-head">
@@ -277,9 +450,9 @@ export function TableDesigner({
         )}
 
         {preview.length > 0 && <pre className="sql-preview">{preview.join(';\n\n')}</pre>}
-        {msg && <div className="modal-msg">{msg}</div>}
+        {msg && <div className="dialog-msg">{msg}</div>}
 
-        <div className="modal-actions">
+        <div className="dialog-footer">
           <button onClick={doPreview} disabled={busy}>
             预览 SQL
           </button>

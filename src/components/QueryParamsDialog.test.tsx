@@ -79,7 +79,7 @@ describe('QueryParamsDialog', () => {
   it('点遮罩也取消', async () => {
     const get = open();
     const r = render(createElement(QueryParamsDialog));
-    fireEvent.click(r.container.querySelector('.modal-mask')!);
+    fireEvent.click(r.container.querySelector('.dialog-overlay')!);
     await waitFor(() => expect(get()).toBeNull());
   });
 

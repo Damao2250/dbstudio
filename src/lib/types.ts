@@ -316,10 +316,22 @@ export interface IndexSpec {
   dropped: boolean;
 }
 
+/** 外键定义（表设计器编辑用） */
+export interface ForeignKeySpec {
+  name: string;
+  column: string;
+  ref_table: string;
+  ref_column: string;
+  on_delete: string | null;
+  on_update: string | null;
+  dropped: boolean;
+}
+
 export interface TableSpec {
   name: string;
   columns: ColumnSpec[];
   indexes: IndexSpec[];
+  foreign_keys: ForeignKeySpec[];
   comment: string | null;
   engine: string | null;
   charset: string | null;

@@ -190,9 +190,9 @@ export function DictionaryDialog() {
   const canNext = step === 1 ? !!db : step === 2 ? selected.length > 0 : true;
 
   return (
-    <div className="modal-mask" onMouseDown={() => !busy && setOpen(false)}>
-      <div className="modal dict-modal" ref={dialogRef} onMouseDown={(e) => e.stopPropagation()}>
-        <div className="modal-head">
+    <div className="dialog-overlay" onMouseDown={() => !busy && setOpen(false)}>
+      <div className="dialog dict-modal" ref={dialogRef} onMouseDown={(e) => e.stopPropagation()}>
+        <div className="dialog-header">
           <span>
             数据字典
             <span className="viewer-type">第 {step} / 5 步</span>
@@ -221,7 +221,7 @@ export function DictionaryDialog() {
           })}
         </div>
 
-        <div className="modal-body dict-wizard-body">
+        <div className="dialog-body dict-wizard-body">
           {step === 1 && (
             <>
               <div className="form-row">
@@ -443,7 +443,7 @@ export function DictionaryDialog() {
           {error && <div className="error-bar">{error}</div>}
         </div>
 
-        <div className="modal-foot">
+        <div className="dialog-footer">
           {step > 1 && (
             <button onClick={prev} disabled={busy}>
               上一步

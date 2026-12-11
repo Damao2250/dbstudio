@@ -158,9 +158,9 @@ export function PluginDialog() {
 
 
   return (
-    <div className="modal-mask" onMouseDown={() => !busy && setOpen(false)}>
-      <div className="modal plugin-modal" ref={dialogRef} onMouseDown={(e) => e.stopPropagation()}>
-        <div className="modal-head">
+    <div className="dialog-overlay" onMouseDown={() => !busy && setOpen(false)}>
+      <div className="dialog plugin-modal" ref={dialogRef} onMouseDown={(e) => e.stopPropagation()}>
+        <div className="dialog-header">
           <span>
             插件 · 自定义数据源
             <span className="viewer-type">外部命令</span>
@@ -308,7 +308,7 @@ export function PluginDialog() {
                     </button>
                   ))}
                 </div>
-                <div className="modal-foot">
+                <div className="dialog-footer">
                   <span className="spacer" />
                   <button onClick={() => setEditing(null)} disabled={busy}>
                     取消
@@ -375,7 +375,7 @@ export function PluginDialog() {
           </div>
         </div>
 
-        <div className="modal-foot">
+        <div className="dialog-footer">
           <span className="hint">
             用外部 CLI 接入任意数据库：ClickHouse / DuckDB / Redis / MongoDB …
           </span>

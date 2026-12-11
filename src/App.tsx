@@ -3,6 +3,8 @@ import { toast } from './lib/ui';
 import { getVersion } from '@tauri-apps/api/app';
 import { Sidebar } from './components/Sidebar';
 import { InfoPane } from './components/InfoPane';
+import { WelcomeScreen } from './components/WelcomeScreen';
+import { StatusIndicator } from './components/StatusIndicator';
 import { FindInDbDialog } from './components/FindInDbDialog';
 import { SnippetDialog } from './components/SnippetDialog';
 import { RunFileDialog } from './components/RunFileDialog';
@@ -57,6 +59,8 @@ import { saveTextFile } from './lib/api';
 import './App.css';
 import './styles/tokens.css';
 import './styles/ui.css';
+// 新样式系统必须在 App.css 之后导入，确保增强样式不被覆盖
+import './styles/index.css';
 
 /** Ctrl+S：把 SQL 存成文件（默认文件名取标签标题） */
 async function saveQueryAsFile(title: string, sql: string): Promise<boolean> {
@@ -442,14 +446,11 @@ export default function App() {
             <Breadcrumb />
           </div>
           <div className="titlebar-right">
-            {session ? (
-              <span className="badge ok">
-                已连接 · {session.kind}
-                {connectedCount > 1 && <span className="badge-more">+{connectedCount - 1}</span>}
-              </span>
-            ) : (
-              <span className="badge">未连接</span>
-            )}
+            <StatusIndicator
+              connected={!!session}
+              kind={session?.kind}
+              count={connectedCount - 1}
+            />
           </div>
         </header>
       )}
@@ -470,31 +471,10 @@ export default function App() {
           {!focusMode && <TabBar />}
 
           {!tab && (
-            <div className="welcome">
-              <h2>DB Studio</h2>
-              <p>
-                多数据源数据库客户端 · MySQL / MariaDB / PostgreSQL / SQLite / SQL Server /
-                Redis / MongoDB / GaussDB / Oracle / Snowflake / 达梦 DM
-              </p>
-              <div className="welcome-actions">
-                <button className="primary" onClick={() => openQueryTab('SELECT 1;')}>
-                  新建查询
-                </button>
-              </div>
-              <ul className="welcome-tips">
-                <li>左侧双击连接建立会话，双击表名浏览数据</li>
-                <li>右键表名：设计表 / DDL / 导入 / 传输 / 清空 / 删除</li>
-                <li>右键库名：查看 ER 图</li>
-                <li>
-                  <kbd>Ctrl</kbd>+<kbd>T</kbd> 新建查询 · <kbd>Ctrl</kbd>+<kbd>Enter</kbd> 执行 ·{' '}
-                  <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd> 格式化
-                </li>
-                <li>
-                  <kbd>Ctrl</kbd>+<kbd>Tab</kbd> 切换标签 · <kbd>Ctrl</kbd>+<kbd>W</kbd> 关闭 ·{' '}
-                  <kbd>F1</kbd> 查看全部快捷键
-                </li>
-              </ul>
-            </div>
+            <WelcomeScreen
+              onCreateConnection={() => setNewConnectionOpen(true)}
+              onNewQuery={() => openQueryTab('SELECT 1;')}
+            />
           )}
 
           <ErrorBoundary label="标签页" key={tab?.id ?? 'none'}>

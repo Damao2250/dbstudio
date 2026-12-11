@@ -1,0 +1,117 @@
+/* ============================================================
+   DB Studio — Button Component
+   ============================================================ */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ui-space-2);
+  height: var(--ui-control-md);
+  padding: 0 var(--ui-space-4);
+  font-family: inherit;
+  font-size: var(--ui-font-ui);
+  font-weight: 500;
+  color: var(--ui-text-primary);
+  background: var(--ui-bg-elevated);
+  border: 1px solid var(--ui-border-default);
+  border-radius: var(--ui-radius-md);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all var(--ui-motion-fast) var(--ui-ease-out);
+}
+
+.btn:hover:not(:disabled) {
+  background: var(--ui-bg-hover);
+  border-color: var(--ui-border-strong);
+}
+
+.btn:active:not(:disabled) {
+  background: var(--ui-bg-pressed);
+}
+
+.btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* ---- Variants ---- */
+.btn--primary {
+  background: var(--ui-accent);
+  border-color: var(--ui-accent);
+  color: var(--ui-text-inverse);
+}
+
+.btn--primary:hover:not(:disabled) {
+  background: var(--ui-accent-hover);
+  border-color: var(--ui-accent-hover);
+}
+
+.btn--danger {
+  background: var(--ui-danger);
+  border-color: var(--ui-danger);
+  color: var(--ui-text-inverse);
+}
+
+.btn--danger:hover:not(:disabled) {
+  background: #d73a49;
+  border-color: #d73a49;
+}
+
+.btn--ghost {
+  background: transparent;
+  border-color: transparent;
+}
+
+.btn--ghost:hover:not(:disabled) {
+  background: var(--ui-bg-hover);
+  border-color: var(--ui-border-subtle);
+}
+
+/* ---- Sizes ---- */
+.btn--sm {
+  height: var(--ui-control-sm);
+  padding: 0 var(--ui-space-3);
+  font-size: 11px;
+}
+
+.btn--lg {
+  height: var(--ui-control-lg);
+  padding: 0 var(--ui-space-5);
+  font-size: var(--ui-font-ui-lg);
+}
+
+/* ---- Icon Button ---- */
+.btn--icon {
+  width: var(--ui-control-md);
+  padding: 0;
+}
+
+.btn--icon.btn--sm {
+  width: var(--ui-control-sm);
+}
+
+.btn--icon.btn--lg {
+  width: var(--ui-control-lg);
+}
+
+/* ---- Button Group ---- */
+.btn-group {
+  display: inline-flex;
+}
+
+.btn-group .btn {
+  border-radius: 0;
+  border-right-width: 0;
+}
+
+.btn-group .btn:first-child {
+  border-top-left-radius: var(--ui-radius-md);
+  border-bottom-left-radius: var(--ui-radius-md);
+}
+
+.btn-group .btn:last-child {
+  border-top-right-radius: var(--ui-radius-md);
+  border-bottom-right-radius: var(--ui-radius-md);
+  border-right-width: 1px;
+}

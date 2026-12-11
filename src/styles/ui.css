@@ -634,9 +634,18 @@ kbd {
 
 .tree-kind-chips {
   display: flex;
-  flex-wrap: wrap;
+  /* 单行横向滚动：13 个类型 chip 换行会吃掉 3 行垂直空间 */
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
   gap: 3px;
   margin-top: 6px;
+  padding-bottom: 2px;
+  scrollbar-width: thin;
+}
+
+.tree-kind-chips::-webkit-scrollbar {
+  height: 4px;
 }
 
 .tree-kind-chips button {
@@ -648,6 +657,8 @@ kbd {
   color: var(--text-dim);
   font-size: 10px;
   line-height: 18px;
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
 
 .tree-kind-chips button:hover:not(:disabled) {
@@ -939,9 +950,7 @@ kbd {
 
 /* ---------------------------------------------------------------- 数据网格 */
 
-.grid-wrap {
-  background: var(--bg);
-}
+
 
 .grid-header {
   height: 38px;
@@ -1291,12 +1300,12 @@ kbd {
 
 /* ---------------------------------------------------------------- 对话框 */
 
-.modal-mask {
+.dialog-overlay {
   background: rgba(0, 0, 0, 0.48);
   backdrop-filter: blur(2px);
 }
 
-.modal {
+.dialog {
   width: 520px;
   max-width: 94vw;
   max-height: 88vh;
@@ -1309,11 +1318,11 @@ kbd {
   overflow: auto;
 }
 
-.modal.wide {
+.dialog.wide {
   width: 920px;
 }
 
-.modal h3 {
+.dialog h3 {
   margin: -16px -18px 0;
   padding: 14px 18px;
   font-size: var(--ui-font-dialog-title);
@@ -1323,7 +1332,7 @@ kbd {
   background: var(--bg-2);
 }
 
-.modal-head {
+.dialog-header {
   margin: -16px -18px 0;
   padding: 14px 18px;
   font-size: var(--ui-font-dialog-title);
@@ -1333,19 +1342,19 @@ kbd {
   background: var(--bg-2);
 }
 
-.modal-head .icon-btn {
+.dialog-header .icon-btn {
   width: 26px;
   height: 26px;
   border-radius: var(--ui-radius-sm);
 }
 
-.modal-body {
+.dialog-body {
   gap: 12px;
   min-height: 0;
   overflow: auto;
 }
 
-.modal-foot {
+.dialog-footer {
   margin: 0 -18px -16px;
   padding: 12px 18px;
   border-top: 1px solid var(--border-soft);
@@ -1353,14 +1362,14 @@ kbd {
   gap: 8px;
 }
 
-.modal-foot button {
+.dialog-footer button {
   height: var(--ui-control-md);
   padding: 0 14px;
   border-radius: var(--ui-radius-md);
   font-size: 12px;
 }
 
-.modal-actions {
+.dialog-footer {
   margin: 0 -18px -16px;
   padding: 12px 18px;
   border-top: 1px solid var(--border-soft);
@@ -1368,33 +1377,33 @@ kbd {
   gap: 8px;
 }
 
-.modal-actions button {
+.dialog-footer button {
   height: var(--ui-control-md);
   padding: 0 14px;
   border-radius: var(--ui-radius-md);
   font-size: 12px;
 }
 
-.modal-tabs {
+.dialog-tabs {
   margin: 0 -18px;
   padding: 0 18px;
   border-bottom: 1px solid var(--border);
   gap: 4px;
 }
 
-.modal-tabs button {
+.dialog-tabs button {
   height: 30px;
   padding: 0 12px;
   border-radius: var(--ui-radius-md) var(--ui-radius-md) 0 0;
   font-size: 12px;
 }
 
-.modal-tabs button.active {
+.dialog-tabs button.active {
   background: var(--bg);
   border-bottom-color: var(--accent-line);
 }
 
-.modal-msg {
+.dialog-msg {
   padding: 8px 10px;
   border-radius: var(--ui-radius-md);
   background: var(--bg-3);
@@ -1402,22 +1411,22 @@ kbd {
   font-size: 11.5px;
 }
 
-.modal label {
+.dialog label {
   gap: 5px;
   font-size: 11.5px;
   color: var(--text-dim);
 }
 
-.modal .row {
+.dialog .row {
   gap: 8px;
 }
 
-.modal .checkbox {
+.dialog .checkbox {
   gap: 7px;
   padding-top: 0;
 }
 
-.modal .checkbox input {
+.dialog .checkbox input {
   width: 14px;
   height: 14px;
   accent-color: var(--accent);
@@ -1589,7 +1598,7 @@ kbd {
 
 /* ---------------------------------------------------------------- 数据字典向导 */
 
-.modal.dict-modal {
+.dialog.dict-modal {
   width: 920px;
   max-width: 96vw;
   max-height: 88vh;
@@ -1854,7 +1863,7 @@ kbd {
 
 /* ---------------------------------------------------------------- 命令监控 */
 
-.modal.cmdmon-modal {
+.dialog.cmdmon-modal {
   width: 1120px;
   max-width: 96vw;
   max-height: 88vh;
@@ -1954,47 +1963,6 @@ kbd {
   color: var(--err);
 }
 
-/* ---------------------------------------------------------------- 欢迎页 */
-
-.welcome {
-  gap: 14px;
-  padding: 48px 32px;
-}
-
-.welcome h2 {
-  font-size: 26px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  color: var(--text-strong);
-}
-
-.welcome p {
-  font-size: 13px;
-  color: var(--text-dim);
-}
-
-.welcome-actions {
-  gap: 10px;
-}
-
-.welcome-actions button {
-  height: 34px;
-  padding: 0 18px;
-  border-radius: var(--ui-radius-md);
-  font-size: 12.5px;
-}
-
-.welcome-tips {
-  max-width: 620px;
-  padding: 14px 18px;
-  border-radius: var(--ui-radius-lg);
-  background: var(--bg-2);
-  border: 1px solid var(--border-soft);
-  font-size: 12px;
-  line-height: 1.8;
-  color: var(--text-dim);
-}
-
 /* ---------------------------------------------------------------- 浅色主题细节修正 */
 
 :root[data-theme='light'] .grid-row.sel .cell {
@@ -2020,7 +1988,7 @@ kbd {
   color: var(--text-strong);
 }
 
-:root[data-theme='light'] .modal {
+:root[data-theme='light'] .dialog {
   box-shadow: 0 18px 48px rgba(0, 0, 0, 0.18);
 }
 
@@ -2088,17 +2056,17 @@ kbd {
 
 /* ---------------------------------------------------------------- 模型比较 / 转换 / 正向工程 */
 
-.modal.model-diff-modal {
+.dialog.model-diff-modal {
   width: 980px;
   max-width: 96vw;
   max-height: 88vh;
 }
 
-.modal.model-convert-modal {
+.dialog.model-convert-modal {
   width: 520px;
 }
 
-.modal.model-sql-modal {
+.dialog.model-sql-modal {
   width: 900px;
   max-width: 96vw;
   max-height: 88vh;
@@ -2269,7 +2237,7 @@ kbd {
 
 /* ---------------------------------------------------------------- 追踪日志 */
 
-.modal.log-modal {
+.dialog.log-modal {
   width: 1000px;
   max-width: 96vw;
   max-height: 88vh;

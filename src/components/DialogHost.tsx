@@ -61,11 +61,11 @@ export function DialogHost() {
   return (
     <>
       {confirmReq && (
-        <div className="modal-mask" onClick={() => resolveConfirm(false)}>
-          <div className="modal confirm-modal" onClick={(e) => e.stopPropagation()}>
+        <div className="dialog-overlay" onClick={() => resolveConfirm(false)}>
+          <div className="dialog confirm-modal" onClick={(e) => e.stopPropagation()}>
             <h3>{confirmReq.title}</h3>
             <div className="confirm-message">{confirmReq.message}</div>
-            <div className="modal-actions">
+            <div className="dialog-footer">
               <div style={{ flex: 1 }} />
               <button onClick={() => resolveConfirm(false)}>
                 {confirmReq.cancelText ?? '取消'}
@@ -83,8 +83,8 @@ export function DialogHost() {
       )}
 
       {promptReq && (
-        <div className="modal-mask" onClick={() => resolvePrompt(null)}>
-          <div className="modal confirm-modal" onClick={(e) => e.stopPropagation()}>
+        <div className="dialog-overlay" onClick={() => resolvePrompt(null)}>
+          <div className="dialog confirm-modal" onClick={(e) => e.stopPropagation()}>
             <h3>{promptReq.title}</h3>
             {promptReq.message && <div className="confirm-message">{promptReq.message}</div>}
             <input
@@ -104,7 +104,7 @@ export function DialogHost() {
                 }
               }}
             />
-            <div className="modal-actions">
+            <div className="dialog-footer">
               <div style={{ flex: 1 }} />
               <button onClick={() => resolvePrompt(null)}>
                 {promptReq.cancelText ?? '取消'}
@@ -118,8 +118,8 @@ export function DialogHost() {
       )}
 
       {aboutOpen && (
-        <div className="modal-mask" onClick={() => setAboutOpen(false)}>
-          <div className="modal confirm-modal" onClick={(e) => e.stopPropagation()}>
+        <div className="dialog-overlay" onClick={() => setAboutOpen(false)}>
+          <div className="dialog confirm-modal" onClick={(e) => e.stopPropagation()}>
             <h3>关于 DB Studio</h3>
             <div className="about-body">
               <div className="about-name">DB Studio {version}</div>
@@ -137,7 +137,7 @@ export function DialogHost() {
               )}
               <div className="about-license">MIT License</div>
             </div>
-            <div className="modal-actions">
+            <div className="dialog-footer">
               <div style={{ flex: 1 }} />
               <button className="primary" onClick={() => setAboutOpen(false)}>
                 关闭

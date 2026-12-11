@@ -149,8 +149,8 @@ export function SchemaSyncDialog({ onClose }: { onClose: () => void }) {
   const dialogRef = useDialogKeys(onClose, busy);
 
   return (
-    <div className="modal-mask" onClick={busy ? undefined : close}>
-      <div className="modal sync-modal" ref={dialogRef} onClick={(e) => e.stopPropagation()}>
+    <div className="dialog-overlay" onClick={busy ? undefined : close}>
+      <div className="dialog sync-modal" ref={dialogRef} onClick={(e) => e.stopPropagation()}>
         <h3>
           <Icon name="er" size={13} /> 结构同步
         </h3>
@@ -264,7 +264,7 @@ export function SchemaSyncDialog({ onClose }: { onClose: () => void }) {
           </>
         )}
 
-        <div className="modal-actions">
+        <div className="dialog-footer">
           <button onClick={runCompare} disabled={busy || !srcDb || !tgtDb} className="primary">
             <Icon name="refresh" /> 比较
           </button>

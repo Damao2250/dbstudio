@@ -174,13 +174,13 @@ export function AdvancedFilterDialog({
   };
 
   return (
-    <div className="modal-mask" onMouseDown={onClose}>
+    <div className="dialog-overlay" onMouseDown={onClose}>
       <div
-        className="modal af-modal"
+        className="dialog af-modal"
         ref={dialogRef}
         onMouseDown={(e) => e.stopPropagation()}
       >
-        <div className="modal-head">
+        <div className="dialog-header">
           <span>
             高级筛选
             <span className="af-target">
@@ -202,7 +202,7 @@ export function AdvancedFilterDialog({
           <pre>{sql ? `WHERE ${sql}` : '-- 添加条件后这里会实时生成'}</pre>
         </div>
 
-        <div className="modal-foot">
+        <div className="dialog-footer">
           <button
             type="button"
             className="af-reset"

@@ -1,0 +1,76 @@
+/* ============================================================
+   StatusIndicator Component Styles
+   ============================================================ */
+
+.status-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ui-space-2);
+  padding: var(--ui-space-1) var(--ui-space-3);
+  background: var(--ui-bg-elevated);
+  border: 1px solid var(--ui-border-subtle);
+  border-radius: var(--ui-radius-pill);
+  font-size: 11px;
+  transition: all var(--ui-motion-fast) var(--ui-ease-out);
+}
+
+.status-indicator--connected {
+  background: rgba(63, 185, 80, 0.1);
+  border-color: rgba(63, 185, 80, 0.3);
+}
+
+.status-indicator__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ui-text-tertiary);
+  transition: all var(--ui-motion-base) var(--ui-ease-out);
+}
+
+.status-indicator--connected .status-indicator__dot {
+  background: var(--ui-success);
+  box-shadow: 0 0 6px var(--ui-success);
+  animation: pulse 2s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.6;
+  }
+}
+
+.status-indicator__content {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-2);
+  color: var(--ui-text-secondary);
+}
+
+.status-indicator--connected .status-indicator__content {
+  color: var(--ui-success);
+}
+
+.status-indicator__text {
+  font-weight: 500;
+}
+
+.status-indicator__badge {
+  padding: 1px 6px;
+  font-size: 10px;
+  font-weight: 600;
+  background: var(--ui-bg-sunken);
+  border-radius: var(--ui-radius-sm);
+  color: var(--ui-text-secondary);
+}
+
+.status-indicator__count {
+  padding: 1px 5px;
+  font-size: 9px;
+  font-weight: 700;
+  background: var(--ui-accent);
+  border-radius: var(--ui-radius-pill);
+  color: var(--ui-text-inverse);
+}

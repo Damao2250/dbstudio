@@ -593,7 +593,7 @@ describe('QueryBuilderDialog', () => {
     open();
     const { container } = render(createElement(QueryBuilderDialog));
     await waitFor(() => expect(container.querySelectorAll('.qb-table-item')).toHaveLength(2));
-    fireEvent.click(container.querySelector('.modal-head .icon-btn')!);
+    fireEvent.click(container.querySelector('.dialog-header .icon-btn')!);
     expect(useApp.getState().qbOpen).toBe(false);
   });
 });
@@ -617,7 +617,7 @@ describe('ServerMonitorDialog', () => {
     open();
     const { container } = render(createElement(ServerMonitorDialog));
     await waitFor(() => expect(serverProcesses).toHaveBeenCalled());
-    const tabs = [...container.querySelectorAll('.modal-tabs button')].map((b) => b.textContent);
+    const tabs = [...container.querySelectorAll('.dialog-tabs button')].map((b) => b.textContent);
     expect(tabs[0]).toContain('进程');
     expect(tabs[1]).toBe('状态');
     expect(tabs[2]).toBe('变量');

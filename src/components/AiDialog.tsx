@@ -214,9 +214,9 @@ export function AiDialog({ onClose }: { onClose: () => void }) {
   const needKey = cfg && !cfg.has_key && cfg.provider !== 'ollama';
 
   return (
-    <div className="modal-mask" onMouseDown={onClose}>
-      <div className="modal ai-modal" ref={ref} onMouseDown={(e) => e.stopPropagation()}>
-        <div className="modal-head">
+    <div className="dialog-overlay" onMouseDown={onClose}>
+      <div className="dialog ai-modal" ref={ref} onMouseDown={(e) => e.stopPropagation()}>
+        <div className="dialog-header">
           <span>
             <Icon name="sparkles" size={13} /> AI 助手
             {cfg && <span className="ai-model-badge">{cfg.model}</span>}
@@ -443,7 +443,7 @@ export function AiDialog({ onClose }: { onClose: () => void }) {
           </div>
         )}
 
-        <div className="modal-actions">
+        <div className="dialog-footer">
           {tab === 'settings' ? (
             <>
               <button

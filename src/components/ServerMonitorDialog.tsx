@@ -97,9 +97,9 @@ export function ServerMonitorDialog() {
 
 
   return (
-    <div className="modal-mask" onMouseDown={() => setOpen(false)}>
-      <div className="modal monitor-modal" ref={dialogRef} onMouseDown={(e) => e.stopPropagation()}>
-        <div className="modal-head">
+    <div className="dialog-overlay" onMouseDown={() => setOpen(false)}>
+      <div className="dialog monitor-modal" ref={dialogRef} onMouseDown={(e) => e.stopPropagation()}>
+        <div className="dialog-header">
           <span>
             服务器监控
             <span className="viewer-type">{session.kind}</span>
@@ -109,7 +109,7 @@ export function ServerMonitorDialog() {
           </button>
         </div>
 
-        <div className="modal-tabs">
+        <div className="dialog-tabs">
           <button
             className={tab === 'processes' ? 'active' : ''}
             onClick={() => setTab('processes')}
@@ -222,7 +222,7 @@ export function ServerMonitorDialog() {
           )}
         </div>
 
-        <div className="modal-foot">
+        <div className="dialog-footer">
           <span className="hint">
             {tab === 'processes'
               ? `${shownProcs.length} / ${procs.length} 个进程`

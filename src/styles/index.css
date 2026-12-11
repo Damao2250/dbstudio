@@ -1,0 +1,20 @@
+/* ============================================================
+   DB Studio — Main Styles Entry
+   整合所有样式模块
+   ============================================================ */
+
+/* ---- Design Tokens ---- */
+@import './tokens.css';
+
+/* ---- Base Styles ---- */
+@import './base.css';
+
+/* ---- Animation System ---- */
+@import './animations.css';
+
+/* ---- Component Styles ---- */
+@import './components/button.css';
+@import './components/input.css';
+
+/* ---- Enhanced Components ---- */
+@import './enhanced-components.css';

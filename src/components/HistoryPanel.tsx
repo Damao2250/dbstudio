@@ -20,8 +20,8 @@ export function HistoryPanel({ onClose }: { onClose: () => void }) {
   const dialogRef = useDialogKeys(onClose, false);
 
   return (
-    <div className="modal-mask" onClick={onClose}>
-      <div className="modal wide" ref={dialogRef} onClick={(e) => e.stopPropagation()}>
+    <div className="dialog-overlay" onClick={onClose}>
+      <div className="dialog wide" ref={dialogRef} onClick={(e) => e.stopPropagation()}>
         <h3>查询历史（{filtered.length}）</h3>
         <input placeholder="搜索 SQL…" value={q} onChange={(e) => setQ(e.target.value)} />
         <div className="history-list">
@@ -43,7 +43,7 @@ export function HistoryPanel({ onClose }: { onClose: () => void }) {
           ))}
           {!filtered.length && <div className="hint">暂无历史</div>}
         </div>
-        <div className="modal-actions">
+        <div className="dialog-footer">
           <div style={{ flex: 1 }} />
           <button onClick={onClose}>关闭</button>
         </div>

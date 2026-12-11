@@ -273,7 +273,7 @@ describe('DataView', () => {
 
   it('每页行数切换', () => {
     const { container } = render(createElement(DataView, { tab: mkDataTab() }));
-    const sel = container.querySelector('.toolbar select') as HTMLSelectElement;
+    const sel = container.querySelector('.filter-bar select') as HTMLSelectElement;
     fireEvent.change(sel, { target: { value: '500' } });
     expect(loadDataSpy).toHaveBeenCalledWith('t1', { limit: 500, offset: 0 });
   });

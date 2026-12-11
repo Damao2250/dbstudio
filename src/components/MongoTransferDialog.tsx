@@ -92,13 +92,13 @@ export function MongoTransferDialog() {
       : `MongoDB ${isExport ? '导出' : '导入'}`;
 
   return (
-    <div className="modal-mask" onMouseDown={() => !busy && setMode(null)}>
+    <div className="dialog-overlay" onMouseDown={() => !busy && setMode(null)}>
       <div
-        className="modal mongo-transfer-modal"
+        className="dialog mongo-transfer-modal"
         ref={ref}
         onMouseDown={(e) => e.stopPropagation()}
       >
-        <div className="modal-head">
+        <div className="dialog-header">
           <span>
             {title}
             <span className="viewer-type">{session?.kind ?? ''}</span>
@@ -108,7 +108,7 @@ export function MongoTransferDialog() {
           </button>
         </div>
 
-        <div className="modal-body">
+        <div className="dialog-body">
           {error && <div className="error-bar">{error}</div>}
           <div className="form-grid">
             <label>
@@ -169,7 +169,7 @@ export function MongoTransferDialog() {
           </div>
         </div>
 
-        <div className="modal-actions">
+        <div className="dialog-footer">
           <span className="spacer" />
           <button onClick={() => setMode(null)} disabled={busy}>
             取消

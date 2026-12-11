@@ -197,7 +197,7 @@ describe('ExportDialog', () => {
       createElement(ExportDialog, { onClose: vi.fn(), onExport: vi.fn() }),
     );
     fireEvent.click([...container.querySelectorAll('button')].find((b) => b.textContent === '浏览')!);
-    await waitFor(() => expect(container.querySelector('.modal-msg')?.textContent).toContain('无权限'));
+    await waitFor(() => expect(container.querySelector('.dialog-msg')?.textContent).toContain('无权限'));
   });
 
   it('取消按钮关闭', () => {
@@ -210,7 +210,7 @@ describe('ExportDialog', () => {
   it('遮罩点击关闭', () => {
     const onClose = vi.fn();
     const { container } = render(createElement(ExportDialog, { onClose, onExport: vi.fn() }));
-    fireEvent.click(container.querySelector('.modal-mask')!);
+    fireEvent.click(container.querySelector('.dialog-overlay')!);
     expect(onClose).toHaveBeenCalled();
   });
 
@@ -229,7 +229,7 @@ describe('ExportDialog', () => {
       createElement(ExportDialog, { onClose: vi.fn(), onExport }),
     );
     fireEvent.change(container.querySelector('input')!, { target: { value: '/tmp/a.csv' } });
-    fireEvent.keyDown(container.querySelector('.modal')!, { key: 'Enter' });
+    fireEvent.keyDown(container.querySelector('.dialog')!, { key: 'Enter' });
     expect(onExport).toHaveBeenCalledWith('/tmp/a.csv', 'csv');
   });
 
@@ -458,7 +458,7 @@ describe('PluginDialog', () => {
     open();
     const { container } = render(createElement(PluginDialog));
     await waitFor(() => expect(container.querySelector('.plugin-item')).toBeTruthy());
-    fireEvent.click(container.querySelector('.modal-head .icon-btn')!);
+    fireEvent.click(container.querySelector('.dialog-header .icon-btn')!);
     expect(useApp.getState().pluginOpen).toBe(false);
   });
 });
@@ -661,7 +661,7 @@ describe('ScheduleDialog', () => {
     open();
     const { container } = render(createElement(ScheduleDialog));
     await waitFor(() => expect(container.querySelector('.task-row')).toBeTruthy());
-    fireEvent.click(container.querySelector('.modal-head .icon-btn')!);
+    fireEvent.click(container.querySelector('.dialog-header .icon-btn')!);
     expect(useApp.getState().scheduleOpen).toBe(false);
   });
 });

@@ -344,7 +344,7 @@ interface AppStore {
   cancelTab: (id: string) => Promise<void>;
 
   // 数据浏览
-  loadData: (id: string, patch?: Partial<DataState>) => Promise<void>;
+  loadData: (id: string, patch?: Partial<DataState> & { withTotal?: boolean }) => Promise<void>;
   setColFilter: (id: string, column: string, value: string) => void;
   /** 应用/清除某列的结构化筛选（filter=null 表示清除该列） */
   setColumnFilter: (id: string, column: string, filter: ColFilter | null) => void;
@@ -884,6 +884,16 @@ export const useApp = create<AppStore>((set, get) => ({
     const s = sessionOf(st);
     const connId = st.activeConnId;
     if (!s) return;
+    // 表结构变了，补全缓存也要失效，否则新建的表不会出现在补全里
+    const cache = st.schemaCacheByConn[connId ?? ''] ?? {};
+    if (cache[db]) {
+      const next = { ...cache };
+      delete next[db];
+      set((s0) => ({
+        schemaCacheByConn: { ...s0.schemaCacheByConn, [connId ?? '']: next },
+        schemaCache: s0.activeConnId === connId ? next : s0.schemaCache,
+      }));
+    }
     try {
       const list = await api.metaTables(s.session_id, db);
       const tables = Array.isArray(list) ? list : [];
@@ -1482,6 +1492,16 @@ export const useApp = create<AppStore>((set, get) => ({
       .map((x) => `(${x})`)
       .join(' AND ');
     const t0 = performance.now();
+    // 翻页 / 排序时复用已有 total，避免对大表反复 COUNT(*)。
+    // 只有首次加载、筛选变化、显式刷新（无 patch）才重新统计。
+    const withTotal =
+      patch?.withTotal ??
+      (patch === undefined ||
+        tab.data.total == null ||
+        patch.filter !== undefined ||
+        patch.colFilters !== undefined ||
+        patch.filters !== undefined ||
+        patch.advFilter !== undefined);
     try {
       const [page, pk] = await Promise.all([
         api.dataPage({
@@ -1492,6 +1512,7 @@ export const useApp = create<AppStore>((set, get) => ({
           offset: d.offset,
           orderBy: d.orderBy,
           filter: where,
+          withTotal,
         }),
         d.pk.length ? Promise.resolve(d.pk) : api.metaPrimaryKey(s.session_id, tab.db, tab.table),
       ]);

@@ -109,9 +109,9 @@ export function SnippetDialog({
   };
 
   return (
-    <div className="modal-mask" onMouseDown={() => !busy && onClose()}>
-      <div className="modal snippet-modal" ref={dialogRef} onMouseDown={(e) => e.stopPropagation()}>
-        <div className="modal-head">
+    <div className="dialog-overlay" onMouseDown={() => !busy && onClose()}>
+      <div className="dialog snippet-modal" ref={dialogRef} onMouseDown={(e) => e.stopPropagation()}>
+        <div className="dialog-header">
           <span>
             代码段
             <span className="viewer-type">{list.length} 条</span>
@@ -223,7 +223,7 @@ export function SnippetDialog({
                     placeholder="SELECT * FROM t ORDER BY id DESC LIMIT 10"
                   />
                 </div>
-                <div className="modal-foot">
+                <div className="dialog-footer">
                   <span className="spacer" />
                   <button onClick={() => setEditing(null)} disabled={busy}>
                     取消
@@ -260,7 +260,7 @@ export function SnippetDialog({
           </div>
         </div>
 
-        <div className="modal-foot">
+        <div className="dialog-footer">
           <span className="hint">代码段存在本地，不随连接走</span>
           <span className="spacer" />
           <button onClick={onClose}>关闭</button>

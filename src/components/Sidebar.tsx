@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useVirtualizer } from '@tanstack/react-virtual';
 import { useApp } from '../store/app';
 import { api } from '../lib/api';
 import { ConnectionDialog } from './ConnectionDialog';
@@ -305,6 +306,18 @@ export function Sidebar({ width }: { width: number }) {
     ],
   );
 
+  /**
+   * 对象树虚拟滚动。
+   * 大库（1000+ 表）展开后如果全量渲染，DOM 节点过多会卡顿。
+   * 行高固定 24px（.tree-row），用虚拟滚动只渲染可见区域。
+   */
+  const virtualizer = useVirtualizer({
+    count: treeNodes.length,
+    getScrollElement: () => treeRef.current,
+    estimateSize: () => 24,
+    overscan: 20,
+  });
+
   return (
     <aside className="sidebar" style={{ width, flex: `0 0 ${width}px` }}>
       <div className="sidebar-nav" role="tablist" aria-label="导航">
@@ -583,9 +596,12 @@ export function Sidebar({ width }: { width: number }) {
               const focusAt = (i: number) => {
                 if (i < 0 || i >= treeNodes.length) return;
                 setFocusIdx(i);
-                const el = treeRef.current?.querySelector<HTMLElement>(`[data-tn="${i}"]`);
-                el?.focus();
-                el?.scrollIntoView({ block: 'nearest' });
+                // 虚拟滚动下目标行可能未渲染，先滚动到可见区再聚焦
+                virtualizer.scrollToIndex(i, { align: 'auto' });
+                requestAnimationFrame(() => {
+                  const el = treeRef.current?.querySelector<HTMLElement>(`[data-tn="${i}"]`);
+                  el?.focus();
+                });
               };
               switch (e.key) {
                 case 'ArrowDown':
@@ -644,10 +660,28 @@ export function Sidebar({ width }: { width: number }) {
               }
             }}
           >
-            {treeNodes.map((node, i) => {
-              const focused = focusIdx === i;
-              const cls = `tree-row ${node.type === 'db' ? 'db' : node.type === 'group' ? 'group' : node.type === 'table' ? 'table' : 'column'}${focused ? ' focused' : ''}`;
-              const indent = { paddingLeft: 6 + node.depth * 12 };
+            {treeNodes.length > 0 && (
+              <div
+                style={{
+                  height: virtualizer.getTotalSize(),
+                  position: 'relative',
+                  width: '100%',
+                }}
+              >
+                {virtualizer.getVirtualItems().map((vi) => {
+                  const i = vi.index;
+                  const node = treeNodes[i];
+                  if (!node) return null;
+                  const focused = focusIdx === i;
+                  const cls = `tree-row ${node.type === 'db' ? 'db' : node.type === 'group' ? 'group' : node.type === 'table' ? 'table' : 'column'}${focused ? ' focused' : ''}`;
+                  const indent = {
+                    paddingLeft: 6 + node.depth * 12,
+                    position: 'absolute' as const,
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    transform: `translateY(${vi.start}px)`,
+                  };
 
               if (node.type === 'db') {
                 if (isRedis) {
@@ -826,7 +860,9 @@ export function Sidebar({ width }: { width: number }) {
                   <span className="type">{node.typeName}</span>
                 </div>
               );
-            })}
+                })}
+              </div>
+            )}
             {treeNodes.length === 0 && <div className="hint">没有匹配的对象</div>}
           </div>
         </>
