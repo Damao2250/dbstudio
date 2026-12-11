@@ -165,15 +165,23 @@ textarea {
    性能优化
    ============================================================ */
 
-.dialog,
-.sidebar,
+/*
+ * 只给真正需要动画的元素加 GPU 提升。
+ *
+ * 注意：.sidebar / .dialog 绝对不能加 transform —— 任何非 none 的
+ * transform（包括 translateZ(0)）都会创建 containing block，
+ * 把 position: fixed 的后代锁在元素内部。
+ * 之前这里写了 `.dialog, .sidebar, .tab { transform: translateZ(0) }`，
+ * 导致所有对话框的 .dialog-overlay 被限制在 272px 宽的侧边栏里，
+ * 弹窗挤在左上角、内容全被截断。
+ */
 .tab {
   will-change: transform;
   transform: translateZ(0);
 }
 
 .dialog-overlay {
-  contain: layout style paint;
+  contain: layout style;
 }
 
 /* ============================================================

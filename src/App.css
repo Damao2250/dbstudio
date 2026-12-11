@@ -8033,8 +8033,11 @@ textarea.fv-editor {
   flex: 0 0 auto;
 }
 .filter-bar .filter-input {
-  width: 240px;
-  flex: 0 1 240px;
+  /* 240px 会把 SQL 预览挤成省略号，缩到 170px；
+     完整条件可以 hover 看 title，或点「筛选」弹高级筛选 */
+  width: 170px;
+  flex: 0 1 170px;
+  min-width: 110px;
   height: 24px;
   font-size: 11px;
 }
@@ -8056,9 +8059,4 @@ textarea.fv-editor {
 .sql-hint-row .sql-hint {
   flex: 1 1 0;
   min-width: 60px;
-}
-.filter-bar .filter-input {
-  width: 200px;
-  flex: 0 1 200px;
-  min-width: 100px;
 }

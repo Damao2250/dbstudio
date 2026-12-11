@@ -640,12 +640,30 @@ kbd {
   overflow-y: hidden;
   gap: 3px;
   margin-top: 6px;
-  padding-bottom: 2px;
+  padding-bottom: 1px;
+  /* WebView2 用 overlay 滚动条，::-webkit-scrollbar 不生效，
+     必须用标准属性才能控颜色（否则深色主题下滚动条几乎看不见） */
   scrollbar-width: thin;
+  scrollbar-color: var(--scroll-thumb) transparent;
 }
 
+/* 兼容非 overlay 环境（部分 Linux / 旧版 WebView2） */
 .tree-kind-chips::-webkit-scrollbar {
   height: 4px;
+}
+
+/* 滚动条默认颜色在深色主题下几乎看不见，显式指定 */
+.tree-kind-chips::-webkit-scrollbar-thumb {
+  background: var(--scroll-thumb);
+  border-radius: 3px;
+}
+
+.tree-kind-chips::-webkit-scrollbar-thumb:hover {
+  background: var(--scroll-thumb-hover);
+}
+
+.tree-kind-chips::-webkit-scrollbar-track {
+  background: transparent;
 }
 
 .tree-kind-chips button {

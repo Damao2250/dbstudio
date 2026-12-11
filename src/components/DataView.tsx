@@ -186,7 +186,7 @@ export function DataView({ tab }: { tab: Tab }) {
         <div className="filter-bar">
           <input
             className="filter-input"
-            placeholder="WHERE 条件，如 id > 100 AND name LIKE 'a%'"
+            placeholder="WHERE 条件，如 id > 100"
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
             onKeyDown={(e) => {

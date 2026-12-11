@@ -120,7 +120,11 @@ export function TableDesigner({
     if (!session) return;
     void Promise.resolve()
       .then(() => api.metaTables(session.session_id, db))
-      .then((ts) => setAllTables(ts.map((t) => t.name)))
+      // 外键只能引用表：meta_tables 里还混着视图 / 函数 / 存储过程 /
+      // 触发器 / 事件 / 表空间，不过滤的话下拉里会冒出一堆不能选的项
+      .then((ts) =>
+        setAllTables(ts.filter((t) => t.kind === 'table').map((t) => t.name)),
+      )
       .catch(() => setAllTables([]));
   }, [db, session]);
 
@@ -193,7 +197,7 @@ export function TableDesigner({
             <span style={{ width: 46 }}>非空</span>
             <span style={{ width: 46 }}>主键</span>
             <span style={{ width: 46 }}>自增</span>
-            <span style={{ width: 120 }}>默认值</span>
+            <span style={{ width: 150 }}>默认值</span>
             <span style={{ flex: 1 }}>注释</span>
             <span style={{ width: 28 }} />
           </div>
@@ -228,8 +232,10 @@ export function TableDesigner({
                 onChange={(e) => updCol(i, { auto_increment: e.target.checked })}
               />
               <input
-                style={{ width: 120 }}
+                style={{ width: 150 }}
                 value={c.default ?? ''}
+                title={c.default ?? ''}
+                placeholder="默认值"
                 onChange={(e) => updCol(i, { default: e.target.value || null })}
               />
               <input
