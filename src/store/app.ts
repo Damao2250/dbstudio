@@ -832,7 +832,21 @@ export const useApp = create<AppStore>((set, get) => ({
     try {
       const list = await api.metaDatabases(s.session_id);
       const databases = Array.isArray(list) ? list : [];
-      set((s0) => withTreeFor(s0, connId, { databases }));
+      // 「刷新对象树」不能只刷新库列表：表 / 列缓存还在的话，
+      // 新建或删除的表永远看不到（toggleDb 命中缓存就直接 return）。
+      // 这里一并清掉，并把已展开的库重新拉一遍。
+      const expanded = st.expandedDbs;
+      set((s0) =>
+        withTreeFor(s0, connId, {
+          databases,
+          tablesByDb: {},
+          columnsByTable: {},
+          expandedTables: [],
+        }),
+      );
+      for (const db of expanded) {
+        if (databases.includes(db)) await get().refreshTables(db);
+      }
     } catch (e) {
       set({ error: errStr(e) });
     }
