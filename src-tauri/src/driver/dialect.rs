@@ -2985,7 +2985,9 @@ mod foreign_key_tests {
         let s = spec_with_fk("orders", vec![fk("fk_user", "user_id", "users", "id")]);
         let sql = MYSQL_DIALECT.create_table("shop", &s).join("\n");
         assert!(
-            sql.contains("CONSTRAINT `fk_user` FOREIGN KEY (`user_id`) REFERENCES `shop`.`users` (`id`)"),
+            sql.contains(
+                "CONSTRAINT `fk_user` FOREIGN KEY (`user_id`) REFERENCES `shop`.`users` (`id`)"
+            ),
             "{sql}"
         );
     }
@@ -3007,7 +3009,10 @@ mod foreign_key_tests {
         let desired = spec_with_fk("orders", vec![fk("fk_user", "user_id", "users", "id")]);
         let stmts = MYSQL_DIALECT.alter_table("shop", "orders", &desired, &original);
         let sql = stmts.join("\n");
-        assert!(sql.contains("ADD CONSTRAINT `fk_user` FOREIGN KEY"), "{sql}");
+        assert!(
+            sql.contains("ADD CONSTRAINT `fk_user` FOREIGN KEY"),
+            "{sql}"
+        );
     }
 
     #[test]
@@ -3066,7 +3071,9 @@ mod foreign_key_tests {
         let s = spec_with_fk("orders", vec![fk("fk_user", "user_id", "users", "id")]);
         let sql = SQLITE_DIALECT.create_table("main", &s).join("\n");
         assert!(
-            sql.contains("CONSTRAINT \"fk_user\" FOREIGN KEY (\"user_id\") REFERENCES \"users\" (\"id\")"),
+            sql.contains(
+                "CONSTRAINT \"fk_user\" FOREIGN KEY (\"user_id\") REFERENCES \"users\" (\"id\")"
+            ),
             "{sql}"
         );
     }

@@ -457,8 +457,7 @@ async fn mysql_table_designer_foreign_key_roundtrip() {
     }
     let fks3 = conn.list_foreign_keys(db).await.expect("list fks 3");
     assert!(
-        fks3
-            .iter()
+        fks3.iter()
             .any(|f| f.table == "_fk_child" && f.name == "fk_child_parent"),
         "外键没加回来"
     );

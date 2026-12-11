@@ -114,7 +114,10 @@ async fn bench_pagination_1m_rows() {
         .query_rows(&d.select_page(db, table, 60, 60, None, None), 60)
         .await
         .expect("page2");
-    println!("第 2 页（不 COUNT）-> {:.1} ms", t.elapsed().as_secs_f64() * 1000.0);
+    println!(
+        "第 2 页（不 COUNT）-> {:.1} ms",
+        t.elapsed().as_secs_f64() * 1000.0
+    );
 }
 
 #[tokio::test]
@@ -142,7 +145,10 @@ async fn bench_object_tree_5000_tables() {
     // 第二次（验证是否有缓存）
     let t = Instant::now();
     let _ = conn.list_tables(db).await.expect("list tables 2");
-    println!("list_tables 第二次 -> {:.1} ms", t.elapsed().as_secs_f64() * 1000.0);
+    println!(
+        "list_tables 第二次 -> {:.1} ms",
+        t.elapsed().as_secs_f64() * 1000.0
+    );
 
     // 单表列信息（展开表时）
     let t = Instant::now();
@@ -166,16 +172,33 @@ async fn bench_list_tables_breakdown() {
             return;
         }
     };
-    println!("
-=== list_tables 拆解 ===");
+    println!(
+        "
+=== list_tables 拆解 ==="
+    );
     println!("connect -> {:.1} ms", t0.elapsed().as_secs_f64() * 1000.0);
 
     let queries: [(&str, &str); 5] = [
-        ("TABLES", "SELECT TABLE_NAME, TABLE_TYPE, TABLE_ROWS, TABLE_COMMENT, ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA = 'perf_many' ORDER BY TABLE_TYPE, TABLE_NAME"),
-        ("ROUTINES", "SELECT ROUTINE_NAME, ROUTINE_TYPE, ROUTINE_COMMENT FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = 'perf_many' ORDER BY ROUTINE_TYPE, ROUTINE_NAME"),
-        ("TRIGGERS", "SELECT TRIGGER_NAME, EVENT_MANIPULATION, EVENT_OBJECT_TABLE FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = 'perf_many' ORDER BY TRIGGER_NAME"),
-        ("EVENTS", "SELECT EVENT_NAME, EVENT_COMMENT FROM information_schema.EVENTS WHERE EVENT_SCHEMA = 'perf_many' ORDER BY EVENT_NAME"),
-        ("TABLESPACES", "SELECT TABLESPACE_NAME FROM information_schema.TABLESPACES ORDER BY TABLESPACE_NAME"),
+        (
+            "TABLES",
+            "SELECT TABLE_NAME, TABLE_TYPE, TABLE_ROWS, TABLE_COMMENT, ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA = 'perf_many' ORDER BY TABLE_TYPE, TABLE_NAME",
+        ),
+        (
+            "ROUTINES",
+            "SELECT ROUTINE_NAME, ROUTINE_TYPE, ROUTINE_COMMENT FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = 'perf_many' ORDER BY ROUTINE_TYPE, ROUTINE_NAME",
+        ),
+        (
+            "TRIGGERS",
+            "SELECT TRIGGER_NAME, EVENT_MANIPULATION, EVENT_OBJECT_TABLE FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = 'perf_many' ORDER BY TRIGGER_NAME",
+        ),
+        (
+            "EVENTS",
+            "SELECT EVENT_NAME, EVENT_COMMENT FROM information_schema.EVENTS WHERE EVENT_SCHEMA = 'perf_many' ORDER BY EVENT_NAME",
+        ),
+        (
+            "TABLESPACES",
+            "SELECT TABLESPACE_NAME FROM information_schema.TABLESPACES ORDER BY TABLESPACE_NAME",
+        ),
     ];
     for (name, sql) in queries {
         let t = Instant::now();

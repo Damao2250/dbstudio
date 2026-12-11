@@ -107,7 +107,9 @@ async fn mssql_table_designer_foreign_key_roundtrip() {
     assert_eq!(fk.ref_column, "id");
 
     // 约束生效
-    let bad = conn.exec("INSERT INTO dbo.fk_child (id, pid) VALUES (1, 999)").await;
+    let bad = conn
+        .exec("INSERT INTO dbo.fk_child (id, pid) VALUES (1, 999)")
+        .await;
     assert!(bad.is_err(), "外键约束没生效");
 
     // 级联删除（IDENTITY 列让数据库自动生成，避免 IDENTITY_INSERT 在连接池下失效）
@@ -134,7 +136,9 @@ async fn mssql_table_designer_foreign_key_roundtrip() {
     }
     let fks2 = conn.list_foreign_keys(db).await.expect("list fks 2");
     assert!(
-        !fks2.iter().any(|f| f.table == "fk_child" && f.name == "fk_child_parent"),
+        !fks2
+            .iter()
+            .any(|f| f.table == "fk_child" && f.name == "fk_child_parent"),
         "外键没删掉"
     );
 
@@ -146,7 +150,8 @@ async fn mssql_table_designer_foreign_key_roundtrip() {
     }
     let fks3 = conn.list_foreign_keys(db).await.expect("list fks 3");
     assert!(
-        fks3.iter().any(|f| f.table == "fk_child" && f.name == "fk_child_parent"),
+        fks3.iter()
+            .any(|f| f.table == "fk_child" && f.name == "fk_child_parent"),
         "外键没加回来"
     );
 

@@ -101,15 +101,30 @@ async fn pg_table_designer_foreign_key_roundtrip() {
     assert_eq!(fk.ref_column, "id");
 
     // 约束生效：孤儿行插入失败
-    let bad = conn.exec("INSERT INTO child (id, pid) VALUES (1, 999)").await;
+    let bad = conn
+        .exec("INSERT INTO child (id, pid) VALUES (1, 999)")
+        .await;
     assert!(bad.is_err(), "外键约束没生效");
 
     // 合法插入 + 级联删除
-    conn.exec("INSERT INTO parent (id) VALUES (1)").await.expect("insert parent");
-    conn.exec("INSERT INTO child (id, pid) VALUES (1, 1)").await.expect("insert child");
-    conn.exec("DELETE FROM parent WHERE id = 1").await.expect("delete parent");
-    let (_, rows) = conn.query_rows("SELECT COUNT(*) FROM child", 1).await.expect("count");
-    assert_eq!(rows[0][0].as_text().as_deref(), Some("0"), "ON DELETE CASCADE 没生效");
+    conn.exec("INSERT INTO parent (id) VALUES (1)")
+        .await
+        .expect("insert parent");
+    conn.exec("INSERT INTO child (id, pid) VALUES (1, 1)")
+        .await
+        .expect("insert child");
+    conn.exec("DELETE FROM parent WHERE id = 1")
+        .await
+        .expect("delete parent");
+    let (_, rows) = conn
+        .query_rows("SELECT COUNT(*) FROM child", 1)
+        .await
+        .expect("count");
+    assert_eq!(
+        rows[0][0].as_text().as_deref(),
+        Some("0"),
+        "ON DELETE CASCADE 没生效"
+    );
 
     // alter_table：删外键
     let mut child_no_fk = child.clone();
@@ -121,7 +136,9 @@ async fn pg_table_designer_foreign_key_roundtrip() {
     }
     let fks2 = conn.list_foreign_keys(db).await.expect("list fks 2");
     assert!(
-        !fks2.iter().any(|f| f.table == "child" && f.name == "fk_child_parent"),
+        !fks2
+            .iter()
+            .any(|f| f.table == "child" && f.name == "fk_child_parent"),
         "外键没删掉"
     );
 
@@ -133,7 +150,8 @@ async fn pg_table_designer_foreign_key_roundtrip() {
     }
     let fks3 = conn.list_foreign_keys(db).await.expect("list fks 3");
     assert!(
-        fks3.iter().any(|f| f.table == "child" && f.name == "fk_child_parent"),
+        fks3.iter()
+            .any(|f| f.table == "child" && f.name == "fk_child_parent"),
         "外键没加回来"
     );
 

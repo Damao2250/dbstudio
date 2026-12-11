@@ -326,15 +326,19 @@ async fn sqlite_foreign_key_enforced() {
     assert_eq!(fk.ref_column, "id");
 
     // 约束真的生效：插入不存在的 pid 应该失败
-    let bad = conn
-        .exec("INSERT INTO child (pid) VALUES (999)")
-        .await;
+    let bad = conn.exec("INSERT INTO child (pid) VALUES (999)").await;
     assert!(bad.is_err(), "外键约束没生效：孤儿行插入成功了");
 
     // 合法插入 + 级联删除
-    conn.exec("INSERT INTO parent (id) VALUES (1)").await.expect("insert parent");
-    conn.exec("INSERT INTO child (pid) VALUES (1)").await.expect("insert child");
-    conn.exec("DELETE FROM parent WHERE id = 1").await.expect("delete parent");
+    conn.exec("INSERT INTO parent (id) VALUES (1)")
+        .await
+        .expect("insert parent");
+    conn.exec("INSERT INTO child (pid) VALUES (1)")
+        .await
+        .expect("insert child");
+    conn.exec("DELETE FROM parent WHERE id = 1")
+        .await
+        .expect("delete parent");
     let (_, rows) = conn
         .query_rows("SELECT COUNT(*) FROM child", 1)
         .await
