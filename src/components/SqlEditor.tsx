@@ -97,11 +97,17 @@ function redisCompletion(ctx: CompletionContext): CompletionResult | null {
 }
 
 /**
- * 补 lang-sql 的短板：`SELECT |` 还没有 FROM 子句时，lang-sql 不知道是哪张表，
- * 列名补全不会出现。这里在这种情况下把所有表的列都列出来。
+ * SQL 列名补全。
  *
- * 表名补全不在这里做 —— lang-sql 的 `sql({ schema })` 已经处理得很好，
- * 重复提供会出现两个同名候选。
+ * lang-sql 自带的 `sql({ schema })` 表名补全能用（`FROM demo` → `demo_orders`），
+ * 但列名补全实测不触发（`WHERE cust` 什么都不提示），所以这里自己实现。
+ *
+ * 策略：
+ *  - 从光标前的 SQL 里找 FROM / JOIN 后面的表名
+ *  - 在 SELECT / WHERE / AND / OR / ON / SET / BY / HAVING / 逗号 之后提示列名
+ *  - 找到了表就只提示该表的列，没找到（如 `SELECT |`）就提示所有表的列
+ *
+ * 表名补全不在这里做 —— lang-sql 已经处理得很好，重复提供会出现两个同名候选。
  */
 function makeColumnCompletion(getSchema: () => Record<string, string[]> | undefined) {
   return (ctx: CompletionContext): CompletionResult | null => {
@@ -111,15 +117,26 @@ function makeColumnCompletion(getSchema: () => Record<string, string[]> | undefi
     if (!word) return null;
     if (word.from === word.to && !ctx.explicit) return null;
 
-    const before = ctx.state.sliceDoc(Math.max(0, word.from - 160), word.from);
-    // 只在 SELECT 之后、且当前语句还没有 FROM 时补充
-    if (!/\bSELECT\s+[\w`,\s.]*$/i.test(before)) return null;
-    if (/\bFROM\b/i.test(before)) return null;
+    const before = ctx.state.sliceDoc(0, word.from);
+    // 只在需要列名的位置提示
+    if (!/(?:\bSELECT|\bWHERE|\bAND|\bOR|\bON|\bSET|\bBY|\bHAVING|,)\s*[\w`]*$/i.test(before)) {
+      return null;
+    }
 
+    // 从 FROM / JOIN 子句里收集表名（大小写不敏感匹配 schema 的 key）
+    const lowerMap = new Map(Object.keys(sc).map((k) => [k.toLowerCase(), k]));
+    const tables: string[] = [];
+    const re = /\b(?:FROM|JOIN)\s+[`"[]?([\w$]+)[`"\]]?/gi;
+    for (let m = re.exec(before); m; m = re.exec(before)) {
+      const real = lowerMap.get(m[1].toLowerCase());
+      if (real && !tables.includes(real)) tables.push(real);
+    }
+
+    const sources = tables.length > 0 ? tables : Object.keys(sc);
     const seen = new Set<string>();
     const options: Completion[] = [];
-    for (const [t, cols] of Object.entries(sc)) {
-      for (const c of cols) {
+    for (const t of sources) {
+      for (const c of sc[t] ?? []) {
         if (seen.has(c)) continue;
         seen.add(c);
         options.push({ label: c, type: 'property', detail: t });
