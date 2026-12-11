@@ -450,6 +450,14 @@ pub trait Connection: Send + Sync {
 
     async fn list_databases(&self) -> Result<Vec<String>>;
     async fn list_tables(&self, db: &str) -> Result<Vec<TableInfo>>;
+    /// 表空间列表（懒加载）。
+    ///
+    /// 不放在 `list_tables` 里：MySQL 的 `INNODB_TABLESPACES` 是虚拟表，
+    /// 每张 InnoDB 表都有一个独立表空间，5000 张表时单次查询要 16~21 秒，
+    /// 会把对象树卡死。所以只在用户主动展开「表空间」时才查。
+    async fn list_tablespaces(&self, _db: &str) -> Result<Vec<TableInfo>> {
+        Ok(Vec::new())
+    }
     async fn list_columns(&self, db: &str, table: &str) -> Result<Vec<ColumnInfo>>;
     async fn list_indexes(&self, db: &str, table: &str) -> Result<Vec<IndexInfo>>;
     async fn list_foreign_keys(&self, db: &str) -> Result<Vec<ForeignKeyInfo>>;

@@ -307,6 +307,11 @@ interface AppStore {
   /** 幂等展开（已展开时什么也不做），供自动展开等场景使用 */
   expandDb: (db: string) => Promise<void>;
   refreshTables: (db: string) => Promise<void>;
+  /**
+   * 懒加载表空间（MySQL 的 INNODB_TABLESPACES 在大库上要十几秒，
+   * 所以不随对象树首屏加载，只在用户点「表空间」筛选时调）。
+   */
+  loadTablespaces: (db: string) => Promise<void>;
   toggleTable: (db: string, table: string) => Promise<void>;
   /** 折叠当前连接的所有节点（必须走 store，否则 treeByConn 不同步） */
   collapseAll: () => void;
@@ -909,6 +914,28 @@ export const useApp = create<AppStore>((set, get) => ({
 
   collapseAll: () => {
     set((s0) => withTree(s0, { expandedDbs: [], expandedTables: [] }));
+  },
+
+  loadTablespaces: async (db) => {
+    const st = get();
+    const s = sessionOf(st);
+    const connId = st.activeConnId;
+    if (!s) return;
+    try {
+      const list = await api.metaTablespaces(s.session_id, db);
+      const spaces = Array.isArray(list) ? list : [];
+      set((s0) => {
+        const cur = connId ? (s0.treeByConn[connId]?.tablesByDb ?? {}) : s0.tablesByDb;
+        const existing = cur[db] ?? [];
+        // 先去掉旧的表空间项，再合并新的，避免重复点击时越加越多
+        const rest = existing.filter((t) => t.kind !== 'tablespace');
+        return withTreeFor(s0, connId, {
+          tablesByDb: { ...cur, [db]: [...rest, ...spaces] },
+        });
+      });
+    } catch (e) {
+      set({ error: errStr(e) });
+    }
   },
 
   toggleTable: async (db, table) => {

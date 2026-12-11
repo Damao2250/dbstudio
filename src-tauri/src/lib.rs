@@ -144,6 +144,7 @@ pub fn run() {
             commands::sql_exec,
             commands::meta_databases,
             commands::meta_tables,
+            commands::meta_tablespaces,
             commands::meta_columns,
             commands::column_distinct_values,
             commands::meta_indexes,

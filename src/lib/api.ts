@@ -128,6 +128,9 @@ export const api = {
   metaDatabases: (sessionId: string) => invoke<string[]>('meta_databases', { sessionId }),
   metaTables: (sessionId: string, database: string) =>
     invoke<TableInfo[]>('meta_tables', { sessionId, database }),
+  /** 表空间（懒加载，MySQL 大库上单次查询可能十几秒） */
+  metaTablespaces: (sessionId: string, database: string) =>
+    invoke<TableInfo[]>('meta_tablespaces', { sessionId, database }),
   columnDistinctValues: (
     sessionId: string,
     database: string,

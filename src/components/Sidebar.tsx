@@ -73,6 +73,7 @@ export function Sidebar({ width }: { width: number }) {
   const openRedisTab = useApp((s) => s.openRedisTab);
   const loadDatabases = useApp((s) => s.loadDatabases);
   const refreshTables = useApp((s) => s.refreshTables);
+  const loadTablespaces = useApp((s) => s.loadTablespaces);
   const newConnectionOpen = useApp((s) => s.newConnectionOpen);
   const setNewConnectionOpen = useApp((s) => s.setNewConnectionOpen);
   const connDraft = useApp((s) => s.connDraft);
@@ -570,13 +571,19 @@ export function Sidebar({ width }: { width: number }) {
                   <button
                     key={g.kind}
                     className={kindFilter.includes(g.kind) ? 'active' : ''}
-                    onClick={() =>
+                    onClick={() => {
+                      const turningOn = !kindFilter.includes(g.kind);
                       setKindFilter((prev) =>
                         prev.includes(g.kind)
                           ? prev.filter((x) => x !== g.kind)
                           : [...prev, g.kind],
-                      )
-                    }
+                      );
+                      // 表空间懒加载：MySQL 的 INNODB_TABLESPACES 在大库上要十几秒，
+                      // 不能随对象树首屏一起查，只在用户主动筛选时才拉。
+                      if (turningOn && g.kind === 'tablespace') {
+                        for (const db of databases) void loadTablespaces(db);
+                      }
+                    }}
                   >
                     {g.label}
                   </button>

@@ -1122,6 +1122,23 @@ pub async fn meta_tables(
         .await
 }
 
+/// 表空间列表（懒加载）。
+///
+/// 单独一个命令而不是塞进 `meta_tables`：MySQL 的 `INNODB_TABLESPACES`
+/// 在大库上要 16~21 秒，不能阻塞对象树首屏。
+#[tauri::command]
+pub async fn meta_tablespaces(
+    state: State<'_, AppState>,
+    session_id: String,
+    database: String,
+) -> Result<Vec<TableInfo>> {
+    state
+        .sessions
+        .get(&session_id)?
+        .list_tablespaces(&database)
+        .await
+}
+
 /// 取某一列的去重值（列头筛选下拉里的值列表用）。
 ///
 /// 只取前 `limit` 个，避免大表把内存打爆；调用方通过 `truncated` 判断是否还有更多。
