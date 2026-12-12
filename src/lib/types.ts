@@ -1181,6 +1181,8 @@ export interface PgDebugResult {
   finished: boolean;
   aborted: boolean;
   error: string;
+  /** 函数正常结束时的返回值 */
+  result?: string | null;
 }
 
 // ---------------------------------------------------------------- AI 助手

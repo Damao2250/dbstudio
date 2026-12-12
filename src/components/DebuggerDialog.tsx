@@ -410,7 +410,15 @@ export function DebuggerDialog({ db, onClose }: Props) {
                       </div>
                     )}
                     {pgRes.finished && (
-                      <div className="dbg-rb">调试已结束{pgRes.aborted ? '（已中止目标）' : ''}</div>
+                      <div className="dbg-rb">
+                        调试已结束{pgRes.aborted ? '（已中止目标）' : ''}
+                        {pgRes.result != null && (
+                          <span className="dbg-return">
+                            {' '}
+                            · 返回值 <code>{pgRes.result}</code>
+                          </span>
+                        )}
+                      </div>
                     )}
                     {pgRes.frames.length > 0 && (
                       <div className="dbg-body">

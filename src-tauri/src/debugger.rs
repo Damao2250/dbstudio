@@ -135,6 +135,9 @@ pub struct PgDebugResult {
     /// 是否已中止目标
     pub aborted: bool,
     pub error: String,
+    /// 函数执行结束时的返回值（仅 PG 服务端调试、且正常结束时填充）
+    #[serde(default)]
+    pub result: Option<String>,
 }
 
 /// 一个活着的 pldbgapi 调试会话：代理连接 + 目标连接任务
@@ -144,6 +147,8 @@ pub struct PgDebugSession {
     pub target_task: tokio::task::JoinHandle<()>,
     pub sid: i32,
     pub oid: String,
+    /// 目标函数的返回值，由 target_task 写入
+    pub result_slot: Arc<std::sync::Mutex<Option<String>>>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1361,12 +1366,25 @@ pub async fn pg_debug_start(
 
     // 4. 目标连接执行函数；代理连接等待目标
     let call_sql = build_call_sql(routine, db, args, DbKind::Postgres);
+    // 返回值槽：target_task 把函数返回值写进来，finished 时读出去展示。
+    // 不能直接 await JoinHandle —— PgDebugSession 只有 &self，
+    // 而且 abort 之后就再也拿不到结果了。
+    let result_slot: Arc<std::sync::Mutex<Option<String>>> = Arc::new(std::sync::Mutex::new(None));
+    let slot = result_slot.clone();
     let target_task = tokio::spawn(async move {
         // 目标函数在事务里执行；正常结束 / 被 abort 后都回滚，避免调试把数据写进生产库。
         if target.exec("BEGIN").await.is_err() {
             return;
         }
-        let _ = target.query_rows(&call_sql, 1000).await;
+        if let Ok((_, rows)) = target.query_rows(&call_sql, 1000).await {
+            let v = rows
+                .first()
+                .and_then(|r| r.first())
+                .and_then(|c| c.as_text());
+            if let Ok(mut g) = slot.lock() {
+                *g = v;
+            }
+        }
         let _ = target.exec("ROLLBACK").await;
     });
 
@@ -1399,7 +1417,7 @@ pub async fn pg_debug_start(
 
     let state = match tokio::time::timeout(
         std::time::Duration::from_secs(30),
-        pg_read_state(proxy.as_ref(), debug_id, sid, &oid, false),
+        pg_read_state(proxy.as_ref(), debug_id, sid, &oid, false, None),
     )
     .await
     {
@@ -1423,6 +1441,7 @@ pub async fn pg_debug_start(
             target_task,
             sid,
             oid,
+            result_slot,
         }),
         state,
     ))
@@ -1467,7 +1486,22 @@ pub async fn pg_debug_step(session: &PgDebugSession, action: &str) -> Result<PgD
             .and_then(|c| c.as_text())
             .map(|s| s == "0")
             .unwrap_or(false);
+    let mut result = None;
     if finished {
+        // 先给 target_task 一点时间把返回值写进 result_slot，再 abort。
+        // 顺序反了的话函数返回值永远拿不到（abort 之后任务直接没了）。
+        for _ in 0..20 {
+            if session
+                .result_slot
+                .lock()
+                .map(|g| g.is_some())
+                .unwrap_or(false)
+            {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        }
+        result = session.result_slot.lock().ok().and_then(|g| g.clone());
         let _ = session
             .proxy
             .query_rows(&format!("SELECT pldbg_abort_target({})", session.sid), 1)
@@ -1482,6 +1516,7 @@ pub async fn pg_debug_step(session: &PgDebugSession, action: &str) -> Result<PgD
             session.sid,
             &session.oid,
             finished,
+            result,
         ),
     )
     .await
@@ -1513,6 +1548,7 @@ fn pg_empty(debug_id: &str, error: String) -> PgDebugResult {
         finished: true,
         aborted: false,
         error,
+        result: None,
     }
 }
 
@@ -1522,6 +1558,7 @@ async fn pg_read_state(
     sid: i32,
     oid: &str,
     finished: bool,
+    result: Option<String>,
 ) -> Result<PgDebugResult> {
     if finished {
         return Ok(PgDebugResult {
@@ -1535,6 +1572,7 @@ async fn pg_read_state(
             finished: true,
             aborted: false,
             error: String::new(),
+            result,
         });
     }
 
@@ -1605,6 +1643,7 @@ async fn pg_read_state(
         finished: false,
         aborted: false,
         error: String::new(),
+        result: None,
     })
 }
 /// 生成调试脚本（给用户复制走）
