@@ -2136,6 +2136,9 @@ button.danger:hover:not(:disabled) {
   border-radius: 4px;
   max-height: 220px;
   overflow: auto;
+  /* 不能当可压缩的 flex item：对话框是 flex column，
+     不写这行的话列映射会被压成 22px 高（内容 104px），只能看到一行 */
+  flex: 0 0 auto;
 }
 .map-grid {
   display: grid;
