@@ -207,6 +207,28 @@ export function SqlEditor({ value, onChange, onRun, kind, schema, dark = true, h
           crosshairCursor(),
           highlightActiveLine(),
           search({ top: true }),
+          // CodeMirror 的查找/替换面板默认是英文，这里本地化。
+          // 键名必须和 @codemirror/search 里 phrase() 的字面量完全一致。
+          EditorState.phrases.of({
+            Find: '查找',
+            Replace: '替换',
+            next: '下一个',
+            previous: '上一个',
+            all: '全部',
+            replace: '替换',
+            'replace all': '全部替换',
+            'match case': '区分大小写',
+            'by word': '全词匹配',
+            regexp: '正则表达式',
+            close: '关闭',
+            'current match': '当前匹配',
+            'Go to line': '跳转到行',
+            go: '跳转',
+            'on line': '在第几行',
+            'replaced $ matches': '已替换 $ 处匹配',
+            'replaced match on line $': '已替换第 $ 行的匹配',
+            Completions: '补全',
+          }),
           keymap.of([
             {
               key: 'Mod-Enter',

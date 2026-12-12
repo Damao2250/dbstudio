@@ -985,6 +985,46 @@ kbd {
   outline: none;
 }
 
+/*
+ * CodeMirror 查找/替换面板。
+ *
+ * 全局的 `input, select { width: 100% }` 会把面板里的输入框和复选框
+ * 全部撑成整行宽（复选框变成一个大白块），面板被挤成好几行。
+ * 这里把宽度改回自适应。
+ */
+.cm-panel.cm-search input:not([type='checkbox']) {
+  width: auto;
+  min-width: 140px;
+  font-size: 12px;
+  padding: 2px 6px;
+}
+.cm-panel.cm-search input[type='checkbox'] {
+  width: 13px;
+  height: 13px;
+  margin: 0 4px 0 0;
+  accent-color: var(--accent);
+  vertical-align: middle;
+}
+.cm-panel.cm-search label {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-right: 10px;
+  font-size: 11px;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+.cm-panel.cm-search button {
+  width: auto;
+  padding: 2px 8px;
+  font-size: 11px;
+  margin: 2px 6px 2px 0;
+}
+.cm-panel.cm-search button[name='close'] {
+  padding: 0 6px;
+  font-size: 14px;
+}
+
 .error-bar {
   flex: 0 0 auto;
   max-height: 84px;
