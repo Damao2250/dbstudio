@@ -216,6 +216,7 @@ impl super::Connection for OracleConnection {
         &self,
         query_id: &str,
         sql: &str,
+        database: Option<&str>,
         page_size: usize,
         max_rows: u64,
         sink: &mut dyn PageSink,
@@ -226,6 +227,19 @@ impl super::Connection for OracleConnection {
             return Err(AppError::msg("没有可执行的 SQL"));
         }
         let mut total = ExecSummary::default();
+        // 单连接，开头切一次 schema
+        if let Some(db) = database.filter(|d| !d.is_empty()) {
+            let _ = self
+                .rows(
+                    &format!(
+                        "ALTER SESSION SET CURRENT_SCHEMA = {}",
+                        self.dialect().quote(db)
+                    ),
+                    &[],
+                    1,
+                )
+                .await;
+        }
         for (idx, stmt) in stmts.iter().enumerate() {
             if is_query(stmt) {
                 let (cols, rows) = self.rows(stmt, &[], max_rows).await?;

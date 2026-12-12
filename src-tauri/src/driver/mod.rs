@@ -386,10 +386,17 @@ pub trait Connection: Send + Sync {
     }
 
     /// 执行脚本，逐条语句流式返回结果集
+    /// 执行 SQL 脚本。
+    ///
+    /// `database` 是"当前库"上下文：用户在某个库下打开查询标签，直接写
+    /// `SELECT * FROM t`（不带库名）时，驱动要先切到该库，否则 MySQL 报
+    /// `ERROR 1046 No database selected`。注意每条语句都可能拿到池里不同的
+    /// 物理连接，所以切换必须逐条做，不能只在开头做一次。
     async fn execute(
         &self,
         query_id: &str,
         sql: &str,
+        database: Option<&str>,
         page_size: usize,
         max_rows: u64,
         sink: &mut dyn PageSink,

@@ -189,6 +189,7 @@ async fn mysql_end_to_end() {
         .execute(
             "q1",
             "SELECT * FROM `damao-test`.`_dbstudio_it`",
+            None,
             2,
             100,
             &mut sink,
@@ -203,7 +204,7 @@ async fn mysql_end_to_end() {
         max_rows: 100,
         ..Default::default()
     };
-    conn.execute("q2", "SELECT 1; SELECT 2;", 10, 100, &mut sink2)
+    conn.execute("q2", "SELECT 1; SELECT 2;", None, 10, 100, &mut sink2)
         .await
         .unwrap();
     assert_eq!(sink2.rows.len(), 2);
@@ -230,7 +231,7 @@ async fn mysql_cancel_long_query() {
             ..Default::default()
         };
         runner
-            .execute("cancel-test", "SELECT SLEEP(30)", 10, 100, &mut sink)
+            .execute("cancel-test", "SELECT SLEEP(30)", None, 10, 100, &mut sink)
             .await
     });
     tokio::time::sleep(std::time::Duration::from_millis(300)).await;

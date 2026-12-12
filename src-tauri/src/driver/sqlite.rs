@@ -116,6 +116,8 @@ impl Connection for SqliteConnection {
         &self,
         query_id: &str,
         sql: &str,
+        // SQLite 一个文件就是一个库，没有"当前库"概念
+        _database: Option<&str>,
         page_size: usize,
         max_rows: u64,
         sink: &mut dyn PageSink,

@@ -139,7 +139,7 @@ pub async fn run(
     let src = source.clone();
     let exec_task = tokio::spawn(async move {
         let mut s = page_sink;
-        src.execute(&exec_qid, &src_sql, page_size, u64::MAX, &mut s)
+        src.execute(&exec_qid, &src_sql, None, page_size, u64::MAX, &mut s)
             .await
     });
 

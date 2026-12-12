@@ -796,11 +796,14 @@ pub fn query_params_apply(
 }
 
 #[tauri::command]
+#[allow(clippy::too_many_arguments)]
 pub async fn query_execute(
     state: State<'_, AppState>,
     on_event: Channel<QueryEvent>,
     session_id: String,
     sql: String,
+    // 当前库上下文：用户在某个库下打开查询标签，直接写裸表名时要靠它。
+    database: Option<String>,
     query_id: Option<String>,
     page_size: Option<usize>,
     max_rows: Option<u64>,
@@ -823,6 +826,7 @@ pub async fn query_execute(
         .execute(
             &query_id,
             &sql,
+            database.as_deref(),
             page_size.unwrap_or(500),
             max_rows.unwrap_or(200_000),
             &mut sink,

@@ -288,7 +288,8 @@ async fn dump_table_data(
     let src = conn.clone();
     let exec = tokio::spawn(async move {
         let mut s = page_sink;
-        src.execute(&exec_qid, &sql, 1000, u64::MAX, &mut s).await
+        src.execute(&exec_qid, &sql, None, 1000, u64::MAX, &mut s)
+            .await
     });
 
     let mut total = 0u64;

@@ -203,7 +203,7 @@ async fn mongodb_cancel_long_query() {
             max_rows: 100,
             ..Default::default()
         };
-        c.execute(&q, &sql, 100, 100, &mut sink).await
+        c.execute(&q, &sql, None, 100, 100, &mut sink).await
     });
 
     tokio::time::sleep(Duration::from_millis(800)).await;

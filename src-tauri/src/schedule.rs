@@ -292,7 +292,14 @@ pub async fn run_task(store: &crate::store::Store, task: &Task) -> Result<TaskOu
             let mut sink = NullSink;
             let qid = uuid::Uuid::new_v4().to_string();
             match conn
-                .execute(&qid, &task.sql, 1000, 100_000, &mut sink)
+                .execute(
+                    &qid,
+                    &task.sql,
+                    Some(task.database.as_str()),
+                    1000,
+                    100_000,
+                    &mut sink,
+                )
                 .await
             {
                 Ok(s) => TaskOutcome {

@@ -211,6 +211,8 @@ impl Connection for RedisConnection {
         &self,
         query_id: &str,
         sql: &str,
+        // Redis 的库是数字索引，由 SELECT 命令切换，不走这里
+        _database: Option<&str>,
         page_size: usize,
         max_rows: u64,
         sink: &mut dyn PageSink,

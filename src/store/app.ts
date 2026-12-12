@@ -1408,6 +1408,8 @@ export const useApp = create<AppStore>((set, get) => ({
       const summary = await api.queryExecute({
         sessionId: s.session_id,
         sql: text,
+        // 用户在某个库下打开查询标签时，裸表名要能直接查到
+        database: tab.db,
         queryId,
         onEvent: (e) => {
           if (e.event === 'started') {

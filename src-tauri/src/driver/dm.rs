@@ -210,6 +210,7 @@ impl super::Connection for DmConnection {
         &self,
         query_id: &str,
         sql: &str,
+        database: Option<&str>,
         page_size: usize,
         max_rows: u64,
         sink: &mut dyn PageSink,
@@ -220,6 +221,15 @@ impl super::Connection for DmConnection {
             return Err(AppError::msg("没有可执行的 SQL"));
         }
         let mut total = ExecSummary::default();
+        // 单连接，开头切一次 schema
+        if let Some(db) = database.filter(|d| !d.is_empty()) {
+            let _ = self
+                .run(&format!(
+                    "ALTER SESSION SET CURRENT_SCHEMA = {}",
+                    self.dialect().quote(db)
+                ))
+                .await;
+        }
         for (idx, stmt) in stmts.iter().enumerate() {
             if is_query(stmt) {
                 let (cols, mut rows) = self.run(stmt).await?;

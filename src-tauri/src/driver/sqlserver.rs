@@ -162,6 +162,7 @@ impl Connection for SqlServerConnection {
         &self,
         query_id: &str,
         sql: &str,
+        database: Option<&str>,
         page_size: usize,
         max_rows: u64,
         sink: &mut dyn PageSink,
@@ -173,6 +174,13 @@ impl Connection for SqlServerConnection {
         }
         let mut total = ExecSummary::default();
         let mut client = self.client.lock().await;
+
+        // 单连接，开头切一次库
+        if let Some(db) = database.filter(|d| !d.is_empty()) {
+            let _ = client
+                .simple_query(format!("USE {}", self.dialect().quote(db)))
+                .await;
+        }
 
         for (idx, stmt) in stmts.iter().enumerate() {
             if is_query_statement(stmt) {

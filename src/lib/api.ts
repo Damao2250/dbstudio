@@ -102,6 +102,8 @@ export const api = {
   queryExecute: (args: {
     sessionId: string;
     sql: string;
+    /** 当前库上下文：写裸表名（不带库名）时要靠它，否则 MySQL 报 No database selected */
+    database?: string;
     /** 前端生成的查询 id；取消时用它命中后端正在跑的查询 */
     queryId?: string;
     pageSize?: number;
@@ -112,6 +114,7 @@ export const api = {
     ch.onmessage = args.onEvent;
     return invoke<ExecSummary>('query_execute', {
       onEvent: ch,
+      database: args.database,
       sessionId: args.sessionId,
       sql: args.sql,
       queryId: args.queryId ?? null,

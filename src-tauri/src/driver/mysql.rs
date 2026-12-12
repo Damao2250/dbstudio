@@ -188,6 +188,7 @@ impl Connection for MySqlConnection {
         &self,
         query_id: &str,
         sql: &str,
+        database: Option<&str>,
         page_size: usize,
         max_rows: u64,
         sink: &mut dyn PageSink,
@@ -201,6 +202,12 @@ impl Connection for MySqlConnection {
         let mut total = ExecSummary::default();
         for (idx, stmt) in stmts.iter().enumerate() {
             let mut conn = self.pool.get_conn().await?;
+            // 每条语句都是池里不同的物理连接，库上下文必须逐条设置，
+            // 否则 `SELECT * FROM t`（不带库名）会报 No database selected。
+            if let Some(db) = database.filter(|d| !d.is_empty()) {
+                conn.query_drop(format!("USE {}", self.dialect().quote(db)))
+                    .await?;
+            }
             self.running
                 .lock()
                 .unwrap()

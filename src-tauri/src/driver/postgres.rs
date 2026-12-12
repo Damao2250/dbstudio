@@ -196,6 +196,7 @@ impl Connection for PostgresConnection {
         &self,
         query_id: &str,
         sql: &str,
+        database: Option<&str>,
         page_size: usize,
         max_rows: u64,
         sink: &mut dyn PageSink,
@@ -206,6 +207,17 @@ impl Connection for PostgresConnection {
             return Err(AppError::msg("没有可执行的 SQL"));
         }
         let mut total = ExecSummary::default();
+
+        // 单连接，开头设一次就够
+        if let Some(db) = database.filter(|d| !d.is_empty()) {
+            self.client
+                .execute(
+                    &format!("SET search_path TO {}", self.dialect().quote(db)),
+                    &[],
+                )
+                .await
+                .map_err(|e| AppError::msg(format!("设置 search_path 失败：{e}")))?;
+        }
 
         for (idx, stmt) in stmts.iter().enumerate() {
             let token = self.client.cancel_token();

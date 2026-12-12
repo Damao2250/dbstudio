@@ -159,8 +159,15 @@ async fn redis_cancel_unblocks_blpop() {
             max_rows: 1,
             ..Default::default()
         };
-        c.execute("redis-cancel", &format!("BLPOP {key} 0"), 10, 10, &mut sink)
-            .await
+        c.execute(
+            "redis-cancel",
+            &format!("BLPOP {key} 0"),
+            None,
+            10,
+            10,
+            &mut sink,
+        )
+        .await
     });
 
     tokio::time::sleep(Duration::from_millis(500)).await;

@@ -196,6 +196,8 @@ impl Connection for MongoConnection {
         &self,
         query_id: &str,
         sql: &str,
+        // MongoDB 的库由命令自己指定（db.collection），不需要会话上下文
+        _database: Option<&str>,
         page_size: usize,
         max_rows: u64,
         sink: &mut dyn PageSink,

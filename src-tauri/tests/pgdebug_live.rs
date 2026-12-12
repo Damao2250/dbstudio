@@ -230,7 +230,7 @@ async fn pg_cancel_long_query() {
             max_rows: 10,
             ..Default::default()
         };
-        c.execute(&q, "SELECT pg_sleep(30)", 10, 10, &mut sink)
+        c.execute(&q, "SELECT pg_sleep(30)", None, 10, 10, &mut sink)
             .await
     });
 
@@ -268,6 +268,7 @@ async fn pg_streams_large_result() {
         .execute(
             "pg-stream",
             "SELECT generate_series(1, 100000) AS n",
+            None,
             1000,
             100_000,
             &mut sink,

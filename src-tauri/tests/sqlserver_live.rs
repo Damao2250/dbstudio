@@ -177,6 +177,7 @@ async fn sqlserver_end_to_end() {
     conn.execute(
         "q-go",
         "SELECT 1 AS a\nGO\nSELECT 2 AS b",
+        None,
         100,
         100,
         &mut sink,
