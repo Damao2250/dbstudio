@@ -87,6 +87,15 @@ kbd {
 }
 
 /* ---- Scrollbar ---- */
+/*
+ * WebView2 / 新版 Chromium 用 overlay 滚动条，::-webkit-scrollbar 不生效，
+ * 必须用标准属性 scrollbar-color 才能控颜色（否则深色主题下滚动条几乎看不见）。
+ * scrollbar-color 可继承，写在 :root 上就能覆盖所有滚动容器。
+ */
+:root {
+  scrollbar-color: var(--ui-scroll-thumb) transparent;
+}
+
 /* macOS: 使用系统滚动条 */
 :root.platform-mac ::-webkit-scrollbar {
   width: auto;
