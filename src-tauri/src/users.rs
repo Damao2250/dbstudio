@@ -508,7 +508,7 @@ pub async fn grants(conn: &dyn Connection, name: &str, host: &str) -> Result<Vec
                 escape_str(name, DbKind::Oracle),
                 escape_str(name, DbKind::Oracle)
             );
-            let (_, rows) = conn.query_rows(&sql, 500).await.unwrap_or_default();
+            let (_, rows) = conn.query_rows(&sql, 500).await?;
             Ok(rows
                 .into_iter()
                 .filter_map(|r| r.first().and_then(|c| c.as_text()))
@@ -516,7 +516,7 @@ pub async fn grants(conn: &dyn Connection, name: &str, host: &str) -> Result<Vec
         }
         DbKind::Snowflake => {
             let sql = format!("SHOW GRANTS TO USER {}", quote_pg(name));
-            let (_, rows) = conn.query_rows(&sql, 500).await.unwrap_or_default();
+            let (_, rows) = conn.query_rows(&sql, 500).await?;
             Ok(rows
                 .into_iter()
                 .map(|r| {
@@ -535,7 +535,7 @@ pub async fn grants(conn: &dyn Connection, name: &str, host: &str) -> Result<Vec
                 escape_str(name, DbKind::Dm),
                 escape_str(name, DbKind::Dm)
             );
-            let (_, rows) = conn.query_rows(&sql, 500).await.unwrap_or_default();
+            let (_, rows) = conn.query_rows(&sql, 500).await?;
             Ok(rows
                 .into_iter()
                 .filter_map(|r| r.first().and_then(|c| c.as_text()))
@@ -1278,7 +1278,7 @@ pub async fn role_members(conn: &dyn Connection, role: &str) -> Result<Vec<Strin
                 "SELECT grantee FROM dba_role_privs WHERE granted_role = '{}' ORDER BY grantee",
                 escape_str(role, DbKind::Oracle)
             );
-            let (_, rows) = conn.query_rows(&sql, 5000).await.unwrap_or_default();
+            let (_, rows) = conn.query_rows(&sql, 5000).await?;
             Ok(rows
                 .into_iter()
                 .filter_map(|r| r.first().and_then(|c| c.as_text()))
@@ -1286,7 +1286,7 @@ pub async fn role_members(conn: &dyn Connection, role: &str) -> Result<Vec<Strin
         }
         DbKind::Snowflake => {
             let sql = format!("SHOW GRANTS OF ROLE {}", quote_pg(role));
-            let (cols, rows) = conn.query_rows(&sql, 5000).await.unwrap_or_default();
+            let (cols, rows) = conn.query_rows(&sql, 5000).await?;
             let idx = cols
                 .iter()
                 .position(|c| c.name.eq_ignore_ascii_case("grantee_name"))
@@ -1301,7 +1301,7 @@ pub async fn role_members(conn: &dyn Connection, role: &str) -> Result<Vec<Strin
                 "SELECT grantee FROM dba_role_privs WHERE granted_role = '{}' ORDER BY grantee",
                 escape_str(role, DbKind::Dm)
             );
-            let (_, rows) = conn.query_rows(&sql, 5000).await.unwrap_or_default();
+            let (_, rows) = conn.query_rows(&sql, 5000).await?;
             Ok(rows
                 .into_iter()
                 .filter_map(|r| r.first().and_then(|c| c.as_text()))
