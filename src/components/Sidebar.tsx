@@ -43,6 +43,57 @@ function DbBadge({ kind }: { kind: DbKind }) {
   return <span className={`db-badge ${b.cls}`}>{b.text}</span>;
 }
 
+/**
+ * Connection → ConnectionInput（编辑连接对话框的初始值）。
+ *
+ * 密码类字段一律清空：后端只回 has_secret 标记，不回明文；
+ * 留空表示"不修改"，用户真填了才覆盖。
+ */
+function toConnInput(c: ConnectionRow): ConnectionInput {
+  return     {
+                                  id: c.id,
+                                  name: c.name,
+                                  kind: c.kind,
+                                  host: c.host,
+                                  port: c.port,
+                                  username: c.username,
+                                  password: '',
+                                  database: c.database ?? '',
+                                  ssl: c.ssl,
+                                  ssl_mode: c.ssl_mode,
+                                  ssl_ca: c.ssl_ca ?? '',
+                                  ssl_cert: c.ssl_cert ?? '',
+                                  ssl_key: c.ssl_key ?? '',
+                                  charset: c.charset ?? '',
+                                  connect_timeout_secs: c.connect_timeout_secs ?? 10,
+                                  color: c.color,
+                                  group_name: c.group_name,
+                                  file: c.file ?? '',
+                                  legacy_syntax: c.legacy_syntax,
+                                  ssh: c.ssh
+                                    ? {
+                                        host: c.ssh.host,
+                                        port: c.ssh.port,
+                                        username: c.ssh.username,
+                                        auth_type: c.ssh.auth_type === 'key' ? 'key' : 'password',
+                                        password: '',
+                                        key_path: c.ssh.key_path ?? '',
+                                        passphrase: '',
+                                        has_secret: c.ssh.has_secret,
+                                      }
+                                    : null,
+                                  proxy: c.proxy
+                                    ? {
+                                        kind: c.proxy.kind,
+                                        host: c.proxy.host,
+                                        port: c.proxy.port,
+                                        username: c.proxy.username ?? '',
+                                        password: '',
+                                      }
+                                    : null,
+                                };
+}
+
 export function Sidebar({ width }: { width: number }) {
   const connections = useApp((s) => s.connections);
   const session = useApp((s) => s.session);
@@ -489,48 +540,7 @@ export function Sidebar({ width }: { width: number }) {
                           className="icon-btn"
                           title="编辑连接"
                           onClick={() =>
-                            setEditConn({
-                              id: c.id,
-                              name: c.name,
-                              kind: c.kind,
-                              host: c.host,
-                              port: c.port,
-                              username: c.username,
-                              password: '',
-                              database: c.database ?? '',
-                              ssl: c.ssl,
-                              ssl_mode: c.ssl_mode,
-                              ssl_ca: c.ssl_ca ?? '',
-                              ssl_cert: c.ssl_cert ?? '',
-                              ssl_key: c.ssl_key ?? '',
-                              charset: c.charset ?? '',
-                              connect_timeout_secs: c.connect_timeout_secs ?? 10,
-                              color: c.color,
-                              group_name: c.group_name,
-                              file: c.file ?? '',
-                              legacy_syntax: c.legacy_syntax,
-                              ssh: c.ssh
-                                ? {
-                                    host: c.ssh.host,
-                                    port: c.ssh.port,
-                                    username: c.ssh.username,
-                                    auth_type: c.ssh.auth_type === 'key' ? 'key' : 'password',
-                                    password: '',
-                                    key_path: c.ssh.key_path ?? '',
-                                    passphrase: '',
-                                    has_secret: c.ssh.has_secret,
-                                  }
-                                : null,
-                              proxy: c.proxy
-                                ? {
-                                    kind: c.proxy.kind,
-                                    host: c.proxy.host,
-                                    port: c.proxy.port,
-                                    username: c.proxy.username ?? '',
-                                    password: '',
-                                  }
-                                : null,
-                            })
+                            setEditConn(toConnInput(c))
                           }
                         >
                           <Icon name="design" size={11} />
@@ -933,48 +943,7 @@ export function Sidebar({ width }: { width: number }) {
             <div
               onClick={() => {
                 const c = connMenu.conn;
-                setEditConn({
-                  id: c.id,
-                  name: c.name,
-                  kind: c.kind,
-                  host: c.host,
-                  port: c.port,
-                  username: c.username,
-                  password: '',
-                  database: c.database ?? '',
-                  ssl: c.ssl,
-                  ssl_mode: c.ssl_mode,
-                  ssl_ca: c.ssl_ca ?? '',
-                  ssl_cert: c.ssl_cert ?? '',
-                  ssl_key: c.ssl_key ?? '',
-                  charset: c.charset ?? '',
-                  connect_timeout_secs: c.connect_timeout_secs ?? 10,
-                  color: c.color,
-                  group_name: c.group_name,
-                  file: c.file ?? '',
-                  legacy_syntax: c.legacy_syntax,
-                  ssh: c.ssh
-                    ? {
-                        host: c.ssh.host,
-                        port: c.ssh.port,
-                        username: c.ssh.username,
-                        auth_type: c.ssh.auth_type === 'key' ? 'key' : 'password',
-                        password: '',
-                        key_path: c.ssh.key_path ?? '',
-                        passphrase: '',
-                        has_secret: c.ssh.has_secret,
-                      }
-                    : null,
-                  proxy: c.proxy
-                    ? {
-                        kind: c.proxy.kind,
-                        host: c.proxy.host,
-                        port: c.proxy.port,
-                        username: c.proxy.username ?? '',
-                        password: '',
-                      }
-                    : null,
-                });
+                setEditConn(toConnInput(c));
                 setConnMenu(null);
               }}
             >

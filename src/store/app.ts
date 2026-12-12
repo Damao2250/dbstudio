@@ -457,6 +457,36 @@ const withTree = (
   patch: Partial<TreeState>,
 ) => withTreeFor(st, st.activeConnId, patch);
 
+/**
+ * 拉取某个库的表列表并写进对象树。
+ *
+ * toggleDb / expandDb / refreshTables 三处原本各抄了一遍这段（16 行 × 3），
+ * 差别只在 refreshTables 要强制刷新、前两个命中缓存就跳过。
+ */
+async function loadTablesIntoTree(
+  get: () => AppStore,
+  set: (fn: ((s0: AppStore) => Partial<AppStore>) | Partial<AppStore>) => void,
+  db: string,
+  skipIfCached: boolean,
+): Promise<void> {
+  const st = get();
+  const s = sessionOf(st);
+  const connId = st.activeConnId;
+  if (!s) return;
+  if (skipIfCached && st.tablesByDb[db]) return;
+  try {
+    const list = await api.metaTables(s.session_id, db);
+    const tables = Array.isArray(list) ? list : [];
+    set((s0) =>
+      withTreeFor(s0, connId, {
+        tablesByDb: { ...(connId ? (s0.treeByConn[connId]?.tablesByDb ?? {}) : s0.tablesByDb), [db]: tables },
+      }),
+    );
+  } catch (e) {
+    set({ error: errStr(e) });
+  }
+}
+
 export const useApp = create<AppStore>((set, get) => ({
   connections: [],
   sessions: {},
@@ -860,21 +890,7 @@ export const useApp = create<AppStore>((set, get) => ({
       return;
     }
     set((s0) => withTree(s0, { expandedDbs: [...s0.expandedDbs, db] }));
-    const st = get();
-    const s = sessionOf(st);
-    const connId = st.activeConnId;
-    if (!s || st.tablesByDb[db]) return;
-    try {
-      const list = await api.metaTables(s.session_id, db);
-      const tables = Array.isArray(list) ? list : [];
-      set((s0) =>
-        withTreeFor(s0, connId, {
-          tablesByDb: { ...(connId ? (s0.treeByConn[connId]?.tablesByDb ?? {}) : s0.tablesByDb), [db]: tables },
-        }),
-      );
-    } catch (e) {
-      set({ error: errStr(e) });
-    }
+    await loadTablesIntoTree(get, set, db, true);
   },
 
   expandDb: async (db) => {
@@ -882,21 +898,7 @@ export const useApp = create<AppStore>((set, get) => ({
     if (!get().expandedDbs.includes(db)) {
       set((s0) => withTree(s0, { expandedDbs: [...s0.expandedDbs, db] }));
     }
-    const st = get();
-    const s = sessionOf(st);
-    const connId = st.activeConnId;
-    if (!s || st.tablesByDb[db]) return;
-    try {
-      const list = await api.metaTables(s.session_id, db);
-      const tables = Array.isArray(list) ? list : [];
-      set((s0) =>
-        withTreeFor(s0, connId, {
-          tablesByDb: { ...(connId ? (s0.treeByConn[connId]?.tablesByDb ?? {}) : s0.tablesByDb), [db]: tables },
-        }),
-      );
-    } catch (e) {
-      set({ error: errStr(e) });
-    }
+    await loadTablesIntoTree(get, set, db, true);
   },
 
   refreshTables: async (db) => {
@@ -914,17 +916,7 @@ export const useApp = create<AppStore>((set, get) => ({
         schemaCache: s0.activeConnId === connId ? next : s0.schemaCache,
       }));
     }
-    try {
-      const list = await api.metaTables(s.session_id, db);
-      const tables = Array.isArray(list) ? list : [];
-      set((s0) =>
-        withTreeFor(s0, connId, {
-          tablesByDb: { ...(connId ? (s0.treeByConn[connId]?.tablesByDb ?? {}) : s0.tablesByDb), [db]: tables },
-        }),
-      );
-    } catch (e) {
-      set({ error: errStr(e) });
-    }
+    await loadTablesIntoTree(get, set, db, false);
   },
 
   collapseAll: () => {
