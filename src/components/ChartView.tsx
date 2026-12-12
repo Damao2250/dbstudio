@@ -267,27 +267,34 @@ function CartesianChart({
           );
         })}
 
-      {/* X 轴标签 */}
-      {labels.map((l, i) => {
-        const x = M.left + i * bandW + bandW / 2;
-        const y = M.top + ih + 14;
-        return rotate ? (
-          <text
-            key={i}
-            x={x}
-            y={y}
-            className="chart-tick"
-            textAnchor="end"
-            transform={`rotate(-35 ${x} ${y})`}
-          >
-            {l.length > 14 ? `${l.slice(0, 14)}…` : l}
-          </text>
-        ) : (
-          <text key={i} x={x} y={y} className="chart-tick" textAnchor="middle">
-            {l.length > 14 ? `${l.slice(0, 14)}…` : l}
-          </text>
-        );
-      })}
+      {/* X 轴标签：数量多时按间隔显示，否则 60 个标签会挤成一团黑块 */}
+      {(() => {
+        // 每个标签至少需要的宽度（旋转后可以窄一点）
+        const minGap = rotate ? 22 : 34;
+        const maxLabels = Math.max(2, Math.floor(iw / minGap));
+        const step = Math.max(1, Math.ceil(n / maxLabels));
+        return labels.map((l, i) => {
+          if (i % step !== 0) return null;
+          const x = M.left + i * bandW + bandW / 2;
+          const y = M.top + ih + 14;
+          return rotate ? (
+            <text
+              key={i}
+              x={x}
+              y={y}
+              className="chart-tick"
+              textAnchor="end"
+              transform={`rotate(-35 ${x} ${y})`}
+            >
+              {l.length > 14 ? `${l.slice(0, 14)}…` : l}
+            </text>
+          ) : (
+            <text key={i} x={x} y={y} className="chart-tick" textAnchor="middle">
+              {l.length > 14 ? `${l.slice(0, 14)}…` : l}
+            </text>
+          );
+        });
+      })()}
 
       {/* 图例 */}
       {series.length > 1 &&
