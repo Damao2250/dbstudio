@@ -45,13 +45,18 @@ export function DebuggerDialog({ db, onClose }: Props) {
   }, [pgRes]);
 
   // 对话框关闭时别把目标函数留在断点上
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    // 必须在 mount 时重置为 true。
+    // StrictMode 会 mount → unmount → mount，只写 cleanup 的话
+    // aliveRef.current 会永远停在 false，doPgStart 里的
+    // `if (!aliveRef.current) return` 每次都直接返回，
+    // 服务端调试点了没任何反应。
+    aliveRef.current = true;
+    return () => {
       aliveRef.current = false;
       stopPgIfActive();
-    },
-    [],
-  );
+    };
+  }, []);
 
   useEffect(() => {
     if (!session) return;
