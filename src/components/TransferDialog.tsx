@@ -19,6 +19,28 @@ import type {
  * 只有「store 里没有这个会话」时才真正 open，并告诉调用方是不是新建的：
  * 对话框关闭时只能关掉自己新建的会话，否则会把用户主界面正在用的连接关掉。
  */
+/**
+ * 按方言给标识符加引用符。
+ *
+ * 之前直接拼 `${srcDb}.${srcTable}`，库名带连字符时（如 `damao-test`）
+ * 会被 MySQL 解析成 `damao` 减 `test`，报 1064 语法错误。
+ */
+function quoteIdent(kind: string | undefined, name: string): string {
+  switch (kind) {
+    case 'sqlserver':
+      return `[${name.replace(/]/g, ']]')}]`;
+    case 'postgres':
+    case 'gauss':
+    case 'oracle':
+    case 'dm':
+    case 'snowflake':
+      return `"${name.replace(/"/g, '""')}"`;
+    default:
+      // mysql / mariadb / sqlite
+      return `\`${name.replace(/`/g, '``')}\``;
+  }
+}
+
 async function ensureSession(
   connId: string,
   sessions: Record<string, SessionInfo>,
@@ -69,8 +91,9 @@ export function TransferDialog({
   const sourceSql = useMemo(() => {
     if (customSql.trim()) return customSql.trim();
     if (!srcDb || !srcTable) return '';
-    return `SELECT * FROM ${srcDb}.${srcTable}`;
-  }, [customSql, srcDb, srcTable]);
+    const kind = sessions[srcConn]?.kind;
+    return `SELECT * FROM ${quoteIdent(kind, srcDb)}.${quoteIdent(kind, srcTable)}`;
+  }, [customSql, srcDb, srcTable, srcConn, sessions]);
 
   const log = (m: string) => setLogs((l) => [...l.slice(-200), m]);
 
