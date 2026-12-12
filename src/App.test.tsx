@@ -142,11 +142,12 @@ describe('基础渲染', () => {
     expect(container.textContent).toContain('新建查询');
   });
 
-  it('有标签时渲染对应视图', () => {
+  it('有标签时渲染对应视图', async () => {
     seed({ tabs: [mkTab()], activeTabId: 't1' });
     const { container } = render(createElement(App));
     expect(container.querySelector('.welcome')).toBeNull();
-    expect(container.querySelector('.view')).toBeTruthy();
+    // QueryView 是懒加载的（带 CodeMirror，首屏不加载），要等 chunk 到位
+    await waitFor(() => expect(container.querySelector('.view')).toBeTruthy());
   });
 
   it('未连接时状态栏显示未连接', () => {

@@ -11,8 +11,19 @@ const DEV_PORT = 1520;
 const HMR_PORT = 1521;
 
 // https://vite.dev/config/
-export default defineConfig(() => ({
+export default defineConfig(({ mode }) => ({
   plugins: [react()],
+
+  // 强制 production 构建用 React 生产版。
+  //
+  // 机器上如果存在全局环境变量 NODE_ENV=development（很常见，某些工具会设），
+  // Vite 会按 development 打包 react-dom，产物从 ~400KB 涨到 1.5MB，
+  // 还带一堆运行时检查（"Each child in a list should have a unique key" 之类）。
+  // 这里显式钉死，不依赖外部环境。
+  define:
+    mode === 'production'
+      ? { 'process.env.NODE_ENV': JSON.stringify('production') }
+      : {},
 
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
   //

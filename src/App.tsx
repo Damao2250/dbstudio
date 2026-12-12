@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, lazy, Suspense } from 'react';
 import { toast } from './lib/ui';
 import { getVersion } from '@tauri-apps/api/app';
 import { Sidebar } from './components/Sidebar';
@@ -12,19 +12,34 @@ import { DataGenDialog } from './components/DataGenDialog';
 import { ProfileDialog } from './components/ProfileDialog';
 import { SchemaAnalysisDialog } from './components/SchemaAnalysisDialog';
 import { RoleDialog } from './components/RoleDialog';
-import { ModelDialog } from './components/ModelDialog';
-import { DashboardDialog } from './components/DashboardDialog';
-import { DebuggerDialog } from './components/DebuggerDialog';
+// 这三个对话框体积大（ModelDialog 72KB / DashboardDialog 88KB / DebuggerDialog）
+// 且只在用户主动打开时用，改成懒加载，首屏 bundle 小一截。
+const ModelDialog = lazy(() =>
+  import('./components/ModelDialog').then((m) => ({ default: m.ModelDialog })),
+);
+const DashboardDialog = lazy(() =>
+  import('./components/DashboardDialog').then((m) => ({ default: m.DashboardDialog })),
+);
+const DebuggerDialog = lazy(() =>
+  import('./components/DebuggerDialog').then((m) => ({ default: m.DebuggerDialog })),
+);
 import { MenuBar } from './components/MenuBar';
 import { GlobalToolbar } from './components/GlobalToolbar';
 import { Breadcrumb } from './components/Breadcrumb';
 import { TabBar } from './components/TabBar';
-import { QueryView } from './components/QueryView';
+// QueryView 带 CodeMirror（@codemirror/view 314KB + state 82KB + autocomplete 52KB
+// + commands 45KB + language 44KB ≈ 580KB），只在打开查询标签时才需要。
+// 懒加载后欢迎页 / 数据视图的首屏 bundle 小一半。
+const QueryView = lazy(() =>
+  import('./components/QueryView').then((m) => ({ default: m.QueryView })),
+);
 import { DataView } from './components/DataView';
 import { DdlView } from './components/DdlView';
 import { ErView } from './components/ErView';
 import { PlanView } from './components/PlanView';
-import { RedisBrowser } from './components/RedisBrowser';
+const RedisBrowser = lazy(() =>
+  import('./components/RedisBrowser').then((m) => ({ default: m.RedisBrowser })),
+);
 import { Splitter } from './components/Splitter';
 import { DialogHost } from './components/DialogHost';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -478,12 +493,14 @@ export default function App() {
           )}
 
           <ErrorBoundary label="标签页" key={tab?.id ?? 'none'}>
-            {tab?.kind === 'query' && <QueryView tab={tab} />}
-            {tab?.kind === 'data' && <DataView key={tab.id} tab={tab} />}
-            {tab?.kind === 'ddl' && <DdlView tab={tab} />}
-            {tab?.kind === 'er' && <ErView tab={tab} />}
-            {tab?.kind === 'plan' && <PlanView tab={tab} />}
-            {tab?.kind === 'redis' && <RedisBrowser key={tab.id} tab={tab} />}
+            <Suspense fallback={<div className="grid-empty">加载中…</div>}>
+              {tab?.kind === 'query' && <QueryView tab={tab} />}
+              {tab?.kind === 'data' && <DataView key={tab.id} tab={tab} />}
+              {tab?.kind === 'ddl' && <DdlView tab={tab} />}
+              {tab?.kind === 'er' && <ErView tab={tab} />}
+              {tab?.kind === 'plan' && <PlanView tab={tab} />}
+              {tab?.kind === 'redis' && <RedisBrowser key={tab.id} tab={tab} />}
+            </Suspense>
           </ErrorBoundary>
         </main>
 
@@ -568,17 +585,23 @@ ${sql}` : sql);
       )}
       {modelOpen && (
         <ErrorBoundary label="数据模型器">
-          <ModelDialog onClose={() => setModelOpen(false)} />
+          <Suspense fallback={null}>
+            <ModelDialog onClose={() => setModelOpen(false)} />
+          </Suspense>
         </ErrorBoundary>
       )}
       {dashboardOpen && (
         <ErrorBoundary label="BI 工作区">
-          <DashboardDialog onClose={() => setDashboardOpen(false)} />
+          <Suspense fallback={null}>
+            <DashboardDialog onClose={() => setDashboardOpen(false)} />
+          </Suspense>
         </ErrorBoundary>
       )}
       {debugDb && session && (
         <ErrorBoundary label="调试器">
-          <DebuggerDialog db={debugDb} onClose={() => setDebugDb(null)} />
+          <Suspense fallback={null}>
+            <DebuggerDialog db={debugDb} onClose={() => setDebugDb(null)} />
+          </Suspense>
         </ErrorBoundary>
       )}
 
