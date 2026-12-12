@@ -270,6 +270,31 @@ impl Connection for MySqlConnection {
         .map_err(|_| AppError::msg("MySQL 查询超时（5 分钟）"))?
     }
 
+    /// 同一个物理连接上顺序执行整个脚本。
+    ///
+    /// 还原备份必须走这里：脚本里的 `USE db` 只对当前连接有效，
+    /// 逐条 `exec` 每次从池里拿新连接，`USE` 等于没执行。
+    async fn exec_script(&self, stmts: &[String]) -> Vec<Result<u64>> {
+        let mut out = Vec::with_capacity(stmts.len());
+        let mut conn = match self.pool.get_conn().await {
+            Ok(c) => c,
+            Err(e) => {
+                let msg = e.to_string();
+                return stmts
+                    .iter()
+                    .map(|_| Err(AppError::msg(msg.clone())))
+                    .collect();
+            }
+        };
+        for s in stmts {
+            match conn.query_drop(s).await {
+                Ok(_) => out.push(Ok(conn.affected_rows())),
+                Err(e) => out.push(Err(AppError::msg(e.to_string()))),
+            }
+        }
+        out
+    }
+
     /// 在**同一个物理连接**上跑一串语句，最后统一提交或回滚。
     ///
     /// 两个必须注意的点：

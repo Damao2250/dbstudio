@@ -162,7 +162,14 @@ pub async fn dump(
         chrono::Local::now().format("%Y-%m-%d %H:%M:%S")
     )?;
     match kind {
-        DbKind::Mysql | DbKind::Mariadb => writeln!(out, "SET FOREIGN_KEY_CHECKS=0;\n")?,
+        DbKind::Mysql | DbKind::Mariadb => {
+            // 备份文件里的 CREATE TABLE 是 table_ddl 原样输出（不带库名前缀），
+            // 而 DROP / INSERT 带前缀。不先 USE 的话，还原到别的库时
+            // CREATE 会建到当前默认库，DROP/INSERT 却指向原库，直接报错。
+            let q = d.quote(db);
+            writeln!(out, "CREATE DATABASE IF NOT EXISTS {q};\nUSE {q};\n")?;
+            writeln!(out, "SET FOREIGN_KEY_CHECKS=0;\n")?
+        }
         DbKind::Sqlite => writeln!(out, "PRAGMA foreign_keys=OFF;\n")?,
         DbKind::SqlServer => writeln!(out, "SET NOCOUNT ON;\n")?,
         DbKind::Redis => writeln!(out, "# Redis backup\n")?,
@@ -219,7 +226,9 @@ pub async fn dump(
                 // 以 -- 开头说明后端给的是错误占位（如 "-- 加载失败: ..."），不是真 DDL
                 Ok(ddl) if !ddl.trim().is_empty() && !ddl.starts_with("--") => {
                     writeln!(out, "-- ------------------------------ {table}")?;
-                    writeln!(out, "DROP TABLE IF EXISTS {};", d.qualify(db, table))?;
+                    // 和下面 table_ddl 输出的 CREATE TABLE 保持一致：都不带库名，
+                    // 靠文件头的 USE 定位。否则 DROP 指向原库、CREATE 建到当前库。
+                    writeln!(out, "DROP TABLE IF EXISTS {};", d.quote(table))?;
                     writeln!(out, "{};\n", ddl.trim_end_matches(';'))?;
                 }
                 Ok(_) => sink.log(&format!("{table}: 无可用 DDL，跳过结构")),
@@ -402,16 +411,26 @@ pub async fn restore(
     let statements = conn.dialect().split_statements(&script);
     sink.log(&format!("共 {} 条语句", statements.len()));
 
-    let mut done = 0u64;
+    // 过滤掉空语句，但保留原始序号用于报错定位
+    let mut indexed: Vec<(usize, String)> = Vec::new();
     for (i, stmt) in statements.iter().enumerate() {
         if cancel.load(Ordering::Relaxed) {
             sink.log("已取消");
             break;
         }
-        if !crate::driver::sql_split::has_sql(stmt) {
-            continue;
+        if crate::driver::sql_split::has_sql(stmt) {
+            indexed.push((i, stmt.trim().to_string()));
         }
-        match conn.exec(stmt.trim()).await {
+    }
+
+    // 必须整批交给 exec_script：脚本里的 `USE db` 只对同一个物理连接有效，
+    // 逐条 exec 每次从池里拿新连接，USE 等于没执行（CREATE TABLE 报 1046）。
+    let stmts: Vec<String> = indexed.iter().map(|(_, s)| s.clone()).collect();
+    let results = conn.exec_script(&stmts).await;
+
+    let mut done = 0u64;
+    for ((i, stmt), r) in indexed.iter().zip(results) {
+        match r {
             Ok(_) => {
                 done += 1;
                 if done.is_multiple_of(100) {
@@ -419,11 +438,7 @@ pub async fn restore(
                 }
             }
             Err(e) => {
-                let msg = format!(
-                    "第 {} 条语句失败：{e}\n{}",
-                    i + 1,
-                    truncate(stmt.trim(), 200)
-                );
+                let msg = format!("第 {} 条语句失败：{e}\n{}", i + 1, truncate(stmt, 200));
                 if opts.continue_on_error {
                     sink.log(&format!("⚠ {msg}"));
                 } else {

@@ -405,6 +405,21 @@ pub trait Connection: Send + Sync {
     /// 执行不关心结果的语句（DDL / DML），返回影响行数
     async fn exec(&self, sql: &str) -> Result<u64>;
 
+    /// 在**同一个物理连接**上顺序执行多条语句，不包事务。
+    ///
+    /// 为什么需要：`exec` 每次都从连接池取连接，所以脚本里的 `USE db`
+    /// 对后续语句无效（还原备份时 `CREATE TABLE` 报 1046 未选择数据库）。
+    /// 返回每条语句的结果，顺序与输入一致。
+    ///
+    /// 默认实现退回逐条 `exec`（无同连接保证），各驱动应覆盖。
+    async fn exec_script(&self, stmts: &[String]) -> Vec<Result<u64>> {
+        let mut out = Vec::with_capacity(stmts.len());
+        for s in stmts {
+            out.push(self.exec(s).await);
+        }
+        out
+    }
+
     /// 在**同一个连接**上顺序执行多条语句，可选整体回滚。
     ///
     /// 为什么需要这个方法：`exec` / `query_rows` 每次都可能从连接池取到
