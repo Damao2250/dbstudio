@@ -169,6 +169,19 @@ select {
   outline: none;
   line-height: 18px;
 }
+
+/*
+ * 复选框 / 单选钮不能跟着 width: 100% —— 否则会变成整行宽的大白块。
+ * CodeMirror 查找面板、调试器选项、各种表单里的 checkbox 都踩过这个坑。
+ */
+input[type='checkbox'],
+input[type='radio'] {
+  width: auto;
+  flex: 0 0 auto;
+  padding: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
 input:focus,
 select:focus {
   border-color: var(--accent-line);

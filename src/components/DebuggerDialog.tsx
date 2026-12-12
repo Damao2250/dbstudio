@@ -87,9 +87,13 @@ export function DebuggerDialog({ db, onClose }: Props) {
   }, [session]);
 
   const shown = useMemo(() => {
+    // 过滤掉 pldbgapi 自己的内部函数（pldbg_attach_to_port / pldbg_set_breakpoint …）。
+    // 它们会出现在例程列表里，但用户不可能去调试它们，
+    // 不滤掉的话 22 个例程里有 21 个是干扰项。
+    const visible = routines.filter((r) => !/(^|\.)pldbg_/i.test(r.name));
     const kw = filter.trim().toLowerCase();
-    if (!kw) return routines;
-    return routines.filter(
+    if (!kw) return visible;
+    return visible.filter(
       (r) => r.name.toLowerCase().includes(kw) || (r.comment ?? '').toLowerCase().includes(kw),
     );
   }, [routines, filter]);
@@ -213,7 +217,7 @@ export function DebuggerDialog({ db, onClose }: Props) {
 
         <div className="dialog-body dbg-bd">
           <div className="dbg-side">
-            <div className="dbg-side-hd">例程（{routines.length}）</div>
+            <div className="dbg-side-hd">例程（{shown.length}）</div>
             <input
               className="dbg-filter"
               placeholder="搜索…"
