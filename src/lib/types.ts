@@ -129,9 +129,18 @@ export interface SessionInfo {
   database: string | null;
 }
 
+export interface ColumnBrief {
+  name: string;
+  type: string;
+  pk: boolean;
+}
+
 export interface TableSchema {
   name: string;
+  /** 列名（SQL 补全用） */
   columns: string[];
+  /** 列详情（ER 图用：名称 + 类型 + 是否主键） */
+  details: ColumnBrief[];
 }
 
 export interface ColumnMeta {

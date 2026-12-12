@@ -1,7 +1,13 @@
 import { useApp, type Tab } from '../store/app';
 
-const NODE_W = 190;
-const NODE_H = 46;
+const NODE_W = 220;
+const HEAD_H = 30;
+const ROW_H = 20;
+const PAD_BOTTOM = 8;
+
+/** 节点总高度：表头 + 每列一行 */
+const nodeHeight = (cols?: { name: string; type: string; pk: boolean }[]) =>
+  HEAD_H + (cols?.length ?? 0) * ROW_H + PAD_BOTTOM;
 
 export function ErView({ tab }: { tab: Tab }) {
   const openDataTab = useApp((s) => s.openDataTab);
@@ -14,7 +20,8 @@ export function ErView({ tab }: { tab: Tab }) {
 
   const pos = new Map(nodes.map((n) => [n.name, n]));
   const width = Math.max(...nodes.map((n) => n.x + NODE_W)) + 60;
-  const height = Math.max(...nodes.map((n) => n.y + NODE_H)) + 60;
+  const height =
+    Math.max(...nodes.map((n) => n.y + nodeHeight(n.columns))) + 60;
 
   return (
     <div className="view">
@@ -42,7 +49,7 @@ export function ErView({ tab }: { tab: Tab }) {
             const b = pos.get(e.to);
             if (!a || !b) return null;
             const x1 = a.x + NODE_W / 2;
-            const y1 = a.y + NODE_H;
+            const y1 = a.y + nodeHeight(a.columns);
             const x2 = b.x + NODE_W / 2;
             const y2 = b.y;
             const my = (y1 + y2) / 2;
@@ -54,22 +61,63 @@ export function ErView({ tab }: { tab: Tab }) {
                 strokeOpacity={0.55}
                 fill="none"
                 markerEnd="url(#arrow)"
-              />
+              >
+                <title>{`${e.from} → ${e.to}${e.label ? ` (${e.label})` : ''}`}</title>
+              </path>
             );
           })}
-          {nodes.map((n) => (
-            <g
-              key={n.name}
-              transform={`translate(${n.x},${n.y})`}
-              className="er-node"
-              onDoubleClick={() => tab.db && openDataTab(tab.db, n.name)}
-            >
-              <rect width={NODE_W} height={NODE_H} rx={6} />
-              <text x={12} y={28} className="er-label">
-                {n.name.length > 22 ? `${n.name.slice(0, 22)}…` : n.name}
-              </text>
-            </g>
-          ))}
+          {nodes.map((n) => {
+            const h = nodeHeight(n.columns);
+            return (
+              <g
+                key={n.name}
+                transform={`translate(${n.x},${n.y})`}
+                className="er-node"
+                onDoubleClick={() => tab.db && openDataTab(tab.db, n.name)}
+              >
+                <title>{`${n.name}（双击打开数据）`}</title>
+                <rect width={NODE_W} height={h} rx={6} className="er-node-bg" />
+                {/* 表头 */}
+                <rect width={NODE_W} height={HEAD_H} rx={6} className="er-node-head" />
+                <rect y={HEAD_H - 6} width={NODE_W} height={6} className="er-node-head" />
+                <text x={10} y={19} className="er-node-title">
+                  {n.name.length > 24 ? `${n.name.slice(0, 24)}…` : n.name}
+                </text>
+                {/* 列 */}
+                {(n.columns ?? []).map((c, ci) => {
+                  const y = HEAD_H + ci * ROW_H;
+                  return (
+                    <g key={c.name}>
+                      {ci > 0 && (
+                        <line
+                          x1={0}
+                          x2={NODE_W}
+                          y1={y}
+                          y2={y}
+                          className="er-col-sep"
+                        />
+                      )}
+                      {c.pk && (
+                        <text x={8} y={y + 14} className="er-pk">
+                          🔑
+                        </text>
+                      )}
+                      <text
+                        x={c.pk ? 26 : 10}
+                        y={y + 14}
+                        className={`er-col-name${c.pk ? ' pk' : ''}`}
+                      >
+                        {(c.name ?? '').length > 16 ? `${c.name.slice(0, 16)}…` : c.name}
+                      </text>
+                      <text x={NODE_W - 8} y={y + 14} textAnchor="end" className="er-col-type">
+                        {(c.type ?? '').length > 14 ? `${c.type.slice(0, 14)}…` : c.type}
+                      </text>
+                    </g>
+                  );
+                })}
+              </g>
+            );
+          })}
         </svg>
       </div>
     </div>

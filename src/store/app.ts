@@ -71,7 +71,8 @@ export interface ErNode {
   name: string;
   x: number;
   y: number;
-  columns: string[];
+  /** 列详情（名称 + 类型 + 是否主键），ER 图渲染用 */
+  columns: { name: string; type: string; pk: boolean }[];
 }
 export interface ErEdge {
   from: string;
@@ -1165,11 +1166,16 @@ export const useApp = create<AppStore>((set, get) => ({
     };
     set({ tabs: insertGrouped(get().tabs, tab), activeTabId: tab.id });
     try {
-      const [fks, tables] = await Promise.all([
+      const [fks, tables, snapshot] = await Promise.all([
         api.metaForeignKeys(s.session_id, db),
         api.metaTables(s.session_id, db),
+        // 列详情（类型 / 主键）走 schema_snapshot：一条查询拿全库，
+        // 比逐表 meta_columns 快得多（5000 张表时差几个数量级）
+        api.schemaSnapshot(s.session_id, db).catch(() => []),
       ]);
-      const { nodes, edges } = layoutEr(tables, fks);
+      const details: Record<string, { name: string; type: string; pk: boolean }[]> = {};
+      for (const t of snapshot) details[t.name] = t.details ?? [];
+      const { nodes, edges } = layoutEr(tables, fks, details);
       get().patchTab(tab.id, { er: { nodes, edges }, status: `${nodes.length} 张表 / ${edges.length} 条外键` });
     } catch (e) {
       get().patchTab(tab.id, { error: errStr(e), status: '加载失败' });
@@ -1714,8 +1720,14 @@ export const useApp = create<AppStore>((set, get) => ({
 }));
 
 /** 简单分层布局：按外键依赖做拓扑排序分层，同层水平排列 */
-function layoutEr(tables: TableInfo[], fks: ForeignKeyInfo[]): { nodes: ErNode[]; edges: ErEdge[] } {
-  const names = tables.map((t) => t.name);
+function layoutEr(
+  tables: TableInfo[],
+  fks: ForeignKeyInfo[],
+  details: Record<string, { name: string; type: string; pk: boolean }[]> = {},
+): { nodes: ErNode[]; edges: ErEdge[] } {
+  // ER 图只画表：meta_tables 里还混着视图 / 函数 / 存储过程 / 触发器 / 事件 / 表空间
+  const tableNames = tables.filter((t) => t.kind === 'table').map((t) => t.name);
+  const names = tableNames;
   const deps = new Map<string, Set<string>>();
   names.forEach((n) => deps.set(n, new Set()));
   for (const fk of fks) {
@@ -1740,19 +1752,33 @@ function layoutEr(tables: TableInfo[], fks: ForeignKeyInfo[]): { nodes: ErNode[]
     byLevel.get(lv)!.push(n);
   }
 
-  const NODE_W = 190;
-  const NODE_H = 46;
-  const GAP_X = 40;
-  const GAP_Y = 90;
+  const NODE_W = 220;
+  const HEAD_H = 30;
+  const ROW_H = 20;
+  const GAP_X = 48;
+  const GAP_Y = 80;
+
+  // 每层的高度按该层最高的节点算，避免节点重叠
+  const heightOf = (name: string) => HEAD_H + (details[name]?.length ?? 0) * ROW_H + 8;
+  const levelHeight = new Map<number, number>();
+  for (const [lv, list] of byLevel) {
+    levelHeight.set(lv, Math.max(...list.map(heightOf), HEAD_H));
+  }
+
   const nodes: ErNode[] = [];
   const maxLevel = Math.max(0, ...byLevel.keys());
   for (const [lv, list] of byLevel) {
+    // 从最高层往下排，累计上方各层的高度
+    let y = 40;
+    for (let l = maxLevel; l > lv; l--) {
+      y += (levelHeight.get(l) ?? HEAD_H) + GAP_Y;
+    }
     list.forEach((name, i) => {
       nodes.push({
         name,
         x: 40 + i * (NODE_W + GAP_X),
-        y: 40 + (maxLevel - lv) * (NODE_H + GAP_Y),
-        columns: [],
+        y,
+        columns: details[name] ?? [],
       });
     });
   }

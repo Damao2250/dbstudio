@@ -1477,14 +1477,54 @@ kbd {
 .er-svg {
   display: block;
 }
-.er-node rect {
-  fill: var(--bg-3);
+
+/* ER 节点：表头 + 列列表 */
+.er-node-bg {
+  fill: var(--bg-2);
   stroke: var(--border);
   stroke-width: 1;
 }
-.er-node:hover rect {
-  fill: var(--bg-hover);
+.er-node:hover .er-node-bg {
   stroke: var(--accent-line);
+}
+.er-node-head {
+  fill: var(--bg-4);
+}
+.er-node-title {
+  fill: var(--text-strong);
+  font-size: 12px;
+  font-weight: 600;
+  font-family: var(--font-ui);
+  pointer-events: none;
+}
+.er-col-sep {
+  stroke: var(--border-soft);
+  stroke-width: 1;
+}
+.er-col-name {
+  fill: var(--text);
+  font-size: 11px;
+  font-family: var(--font-mono);
+  pointer-events: none;
+}
+.er-col-name.pk {
+  fill: var(--accent);
+  font-weight: 600;
+}
+.er-col-type {
+  fill: var(--text-faint);
+  font-size: 10px;
+  font-family: var(--font-mono);
+  pointer-events: none;
+}
+.er-pk {
+  font-size: 9px;
+  pointer-events: none;
+}
+
+/* 旧样式保留（其他视图可能还在用） */
+.er-node rect {
+  stroke-width: 1;
 }
 .er-label {
   fill: var(--text);

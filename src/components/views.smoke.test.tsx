@@ -268,10 +268,10 @@ describe('视图冒烟：每个主视图都能渲染', () => {
   it('ErView（有节点 / 无节点）', async () => {
     const { ErView } = await import('../components/ErView');
     const nodes = [
-      { name: 'orders', x: 40, y: 40, columns: [{ name: 'id', type_name: 'int', pk: true }] },
-      { name: 'users', x: 320, y: 40, columns: [{ name: 'id', type_name: 'int', pk: true }] },
+      { name: 'orders', x: 40, y: 40, columns: [{ name: 'id', type: 'int', pk: true }] },
+      { name: 'users', x: 320, y: 40, columns: [{ name: 'id', type: 'int', pk: true }] },
     ];
-    const edges = [{ from: 'orders', to: 'users', fromCol: 'user_id', toCol: 'id' }];
+    const edges = [{ from: 'orders', to: 'users', label: 'user_id → id' }];
     for (const tab of [
       baseTab({ kind: 'er', er: { nodes, edges } }),
       baseTab({ kind: 'er', er: { nodes: [], edges: [] }, status: '没有可展示的表' }),
