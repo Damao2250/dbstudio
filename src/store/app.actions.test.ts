@@ -659,6 +659,20 @@ describe('schema 缓存', () => {
 });
 
 describe('runTab 查询参数', () => {
+  it('参数扫描期间取消，即使扫描完成也不再提交 SQL', async () => {
+    let release!: () => void;
+    impls.queryParamsScan = () => new Promise((resolve) => {
+      release = () => resolve([]);
+    });
+    useApp.setState({ tabs: [mkQueryTab()], activeTabId: 'q1' });
+    const pending = useApp.getState().runTab('q1', 'SELECT 1');
+    await useApp.getState().cancelTab('q1');
+    release();
+    await pending;
+    expect(calls.some((c) => c.name === 'queryExecute' || c.name === 'queryCancel')).toBe(false);
+    expect(useApp.getState().tabs[0]).toMatchObject({ running: false, queryId: null, status: '已取消' });
+  });
+
   it('参数扫描期间重复提交只执行一次，普通查询不刷新表', async () => {
     useApp.setState({ tabs: [mkQueryTab({ db: 'test' })], activeTabId: 'q1' });
     const run = () => useApp.getState().runTab('q1', 'SELECT 1;');

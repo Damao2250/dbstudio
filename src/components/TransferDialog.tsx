@@ -83,6 +83,7 @@ export function TransferDialog({
   const [batchSize, setBatchSize] = useState(500);
 
   const [running, setRunning] = useState(false);
+  const activeTransfer = useRef<string | null>(null);
   const [rows, setRows] = useState(0);
   const [elapsed, setElapsed] = useState(0);
   const [logs, setLogs] = useState<string[]>([]);
@@ -189,6 +190,7 @@ export function TransferDialog({
   };
 
   const start = async () => {
+    if (activeTransfer.current) return;
     if (!sourceSql || !tgtDb || !tgtTable) {
       toast('请完整选择源与目标', 'error');
       return;
@@ -198,6 +200,8 @@ export function TransferDialog({
       toast('请至少映射一列', 'error');
       return;
     }
+    const transferId = crypto.randomUUID();
+    activeTransfer.current = transferId;
     setRunning(true);
     setRows(0);
     setElapsed(0);
@@ -206,6 +210,7 @@ export function TransferDialog({
 
     try {
       const n = await api.transferStart({
+        transferId,
         spec: {
           source_session: srcConn,
           source_sql: sourceSql,
@@ -236,9 +241,14 @@ export function TransferDialog({
       });
       toast(`传输完成：${n} 行`, 'success');
     } catch (e) {
+      if (String(e) === '传输已取消') {
+        toast('传输已取消');
+        return;
+      }
       log(`❌ ${String(e)}`);
       toast(String(e), 'error');
     } finally {
+      activeTransfer.current = null;
       setRunning(false);
     }
   };
@@ -473,7 +483,10 @@ export function TransferDialog({
             <Icon name="play" /> 开始传输
           </button>
           {running && (
-            <button onClick={() => void api.transferCancel()}>
+            <button onClick={() => {
+              const id = activeTransfer.current;
+              if (id) void api.transferCancel(id).catch((e) => toast(String(e), 'error'));
+            }}>
               <Icon name="stop" /> 取消
             </button>
           )}

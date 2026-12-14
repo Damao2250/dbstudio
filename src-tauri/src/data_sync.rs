@@ -21,7 +21,7 @@ use crate::error::{AppError, Result};
 /// 单表最多读多少行（防止把内存吃光）
 const MAX_ROWS: usize = 200_000;
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all(deserialize = "camelCase"))]
 pub struct DataSyncOptions {
     /// 用于匹配行的列（通常是主键）

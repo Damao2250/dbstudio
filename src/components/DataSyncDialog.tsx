@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useDialogKeys } from '../lib/useDialogKeys';
 import { Channel } from '@tauri-apps/api/core';
 
@@ -39,6 +39,13 @@ export function DataSyncDialog() {
   const [logs, setLogs] = useState<string[]>([]);
 
   const sameConn = !tgtConn || tgtConn === session?.session_id;
+  const revision = useRef(0);
+  // 配置改变后，已完成和仍在比对中的计划都不能再使用。
+  useEffect(() => {
+    revision.current++;
+    setPlan(null);
+  }, [open, session?.session_id, srcDb, srcTable, tgtConn, tgtDb, tgtTable, keyCols,
+    doInsert, doUpdate, doDelete]);
 
   // 打开时用当前标签做默认值
   useEffect(() => {
@@ -122,6 +129,7 @@ export function DataSyncDialog() {
   if (!open || !session) return null;
 
   const doPlan = async () => {
+    const started = revision.current;
     if (!ready) return toast('请先选好源表、目标表和主键');
     setBusy(true);
     setPlan(null);
@@ -142,6 +150,7 @@ export function DataSyncDialog() {
           batchSize: 200,
         },
       });
+      if (started !== revision.current) return;
       setPlan(r);
       toast(
         `比对完成：新增 ${r.plan.inserts} / 更新 ${r.plan.updates} / 删除 ${r.plan.deletes}`,
@@ -154,7 +163,8 @@ export function DataSyncDialog() {
   };
 
   const doApply = async () => {
-    if (!plan) return;
+    if (!plan || busy || !ready) return;
+    setPlan(null);
     setBusy(true);
     setLogs([]);
     try {
@@ -182,7 +192,6 @@ export function DataSyncDialog() {
         `✓ 删除 ${r.deleted} 行`,
       ]);
       toast('同步完成');
-      setPlan(null);
     } catch (e) {
       setLogs((l) => [...l, `✗ ${String(e)}`]);
     } finally {

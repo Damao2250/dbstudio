@@ -420,6 +420,26 @@ describe('TransferDialog', () => {
     );
   }
 
+  it('取消仅提交当前传输 ID，且不会提示成功', async () => {
+    let cancel!: () => void;
+    transferStart.mockImplementation(() => new Promise((_, reject) => {
+      cancel = () => reject('传输已取消');
+    }));
+    transferCancel.mockImplementation(async () => { cancel(); return true; });
+    const { container } = render(createElement(TransferDialog, {
+      initialSource: { db: 'shop', table: 'orders' }, onClose: vi.fn(),
+    }));
+    await setupReady(container);
+    fireEvent.click(btn(container, '开始传输')!);
+    await waitFor(() => expect(transferStart).toHaveBeenCalled());
+    const id = transferStart.mock.calls[0][0].transferId;
+    expect(id).toBeTruthy();
+    fireEvent.click(btn(container, '取消')!);
+    expect(transferCancel).toHaveBeenCalledWith(id);
+    await waitFor(() => expect(useUi.getState().toasts.some((t) => t.msg === '传输已取消')).toBe(true));
+    expect(useUi.getState().toasts.some((t) => t.msg.includes('传输完成'))).toBe(false);
+  });
+
   it('完整传输流程', async () => {
     transferStart.mockImplementation(async (arg: { onEvent: (e: unknown) => void }) => {
       arg.onEvent({ event: 'started', source_columns: ['id', 'name'] });
@@ -537,6 +557,11 @@ describe('DataSyncDialog', () => {
     await waitFor(() => expect(container.querySelector('.dsync-summary')).toBeTruthy());
     expect(container.textContent).toContain('+3 新增');
     expect(container.textContent).toContain('目标表缺少列 x');
+    fireEvent.change(tgtSelects[2], { target: { value: 'users' } });
+    expect(container.querySelector('.dsync-summary')).toBeNull();
+    expect(btn(container, '执行同步')!.hasAttribute('disabled')).toBe(true);
+    fireEvent.click(btn(container, '执行同步')!);
+    expect(dataSyncApply).not.toHaveBeenCalled();
   });
 
   it('比对失败给错误 toast', async () => {

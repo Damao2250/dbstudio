@@ -145,8 +145,7 @@ pub async fn run(
 ) -> Result<u64> {
     let t0 = Instant::now();
     if cancel.load(Ordering::Relaxed) {
-        sink.log("已取消");
-        return Ok(0);
+        return Err(AppError::msg("传输已取消"));
     }
     let targets: Vec<_> = spec
         .columns
@@ -193,10 +192,12 @@ pub async fn run(
             }
         } => {
             let _ = source.cancel(&id).await;
-            sink.log("已取消");
-            return Ok(0);
+            return Err(AppError::msg("传输已取消"));
         }
     };
+    if cancel.load(Ordering::Acquire) {
+        return Err(AppError::msg("传输已取消"));
+    }
     if let Some(e) = stage.error {
         return Err(e);
     }
@@ -210,8 +211,7 @@ pub async fn run(
     let reader = BufReader::new(file);
     sink.started(&cols, &stage.targets);
     if cancel.load(Ordering::Relaxed) {
-        sink.log("已取消");
-        return Ok(0);
+        return Err(AppError::msg("传输已取消"));
     }
     if spec.mode == TransferMode::Truncate {
         let writes = reader.lines().map(|line| {

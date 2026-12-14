@@ -309,15 +309,16 @@ export const api = {
     invoke<TransferPreview>('transfer_preview', { sessionId, sql, limit }),
 
   transferStart: (args: {
+    transferId: string;
     spec: TransferSpec;
     onEvent: (e: TransferEvent) => void;
   }) => {
     const ch = new Channel<TransferEvent>();
     ch.onmessage = args.onEvent;
-    return invoke<number>('transfer_start', { onEvent: ch, spec: args.spec });
+    return invoke<number>('transfer_start', { onEvent: ch, spec: args.spec, transferId: args.transferId });
   },
 
-  transferCancel: () => invoke<number>('transfer_cancel'),
+  transferCancel: (transferId: string) => invoke<boolean>('transfer_cancel', { transferId }),
 
   schemaCompare: (args: {
     sourceSession: string;

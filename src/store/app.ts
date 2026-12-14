@@ -97,6 +97,7 @@ export interface Tab {
   plan?: import('../lib/types').ExplainResult;
   running: boolean;
   queryId: string | null;
+  preparingQuery?: boolean;
   status: string;
   error: string | null;
   /** 上次保存到文件时的 SQL；与 sql 不同即视为「未保存」 */
@@ -1409,7 +1410,7 @@ export const useApp = create<AppStore>((set, get) => ({
     if (!text || tab.running) return;
     const queryId = crypto.randomUUID();
     const current = () => get().tabs.some((t) => t.id === id && t.queryId === queryId);
-    get().patchTab(id, { running: true, queryId, status: '准备查询…' });
+    get().patchTab(id, { running: true, preparingQuery: true, queryId, status: '准备查询…' });
 
     // 有 :name 占位符就先让用户填值，再按方言转义替换
     try {
@@ -1419,13 +1420,13 @@ export const useApp = create<AppStore>((set, get) => ({
         const values = await queryParamsDialog(text, params);
         if (!current()) return;
         if (values === null) {
-          get().patchTab(id, { running: false, queryId: null, status: tab.status });
+          get().patchTab(id, { running: false, preparingQuery: false, queryId: null, status: tab.status });
           return;
         }
         text = await queryParamsApply(s.session_id, text, values);
       }
     } catch (e) {
-      if (current()) get().patchTab(id, { error: errStr(e), running: false, queryId: null, status: '参数处理失败' });
+      if (current()) get().patchTab(id, { error: errStr(e), running: false, preparingQuery: false, queryId: null, status: '参数处理失败' });
       return;
     }
 
@@ -1434,6 +1435,7 @@ export const useApp = create<AppStore>((set, get) => ({
     debugLog(get, 'debug', `执行 SQL：${text.slice(0, 200)}`);
     get().patchTab(id, {
       running: true,
+      preparingQuery: false,
       queryId,
       resultSets: sets,
       activeSet: 0,
@@ -1517,9 +1519,14 @@ export const useApp = create<AppStore>((set, get) => ({
   cancelTab: async (id) => {
     const tab = get().tabs.find((t) => t.id === id);
     const s = sessionOf(get(), tab?.connId);
-    if (!s || !tab?.queryId) return;
-    await api.queryCancel(s.session_id, tab.queryId).catch(() => {});
+    if (!tab?.queryId) return;
+    if (tab.preparingQuery) {
+      get().patchTab(id, { running: false, preparingQuery: false, queryId: null, status: '已取消' });
+      return;
+    }
+    if (!s) return;
     get().patchTab(id, { status: '已请求取消…' });
+    await api.queryCancel(s.session_id, tab.queryId).catch(() => {});
   },
 
   // ------------------------------------------------------------ 数据浏览

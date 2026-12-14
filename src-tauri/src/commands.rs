@@ -1821,18 +1821,20 @@ pub async fn transfer_preview(
 pub async fn transfer_start(
     state: State<'_, AppState>,
     on_event: Channel<TransferEvent>,
+    transfer_id: String,
     spec: TransferSpec,
 ) -> Result<u64> {
     let source = state.sessions.get(&spec.source_session)?;
     let target = state.sessions.get(&spec.target_session)?;
 
     let cancel = Arc::new(std::sync::atomic::AtomicBool::new(false));
-    let transfer_id = uuid::Uuid::new_v4().to_string();
-    state
-        .transfers
-        .lock()
-        .unwrap()
-        .insert(transfer_id.clone(), cancel.clone());
+    {
+        let mut transfers = state.transfers.lock().unwrap();
+        if transfer_id.trim().is_empty() || transfers.contains_key(&transfer_id) {
+            return Err(AppError::msg("传输任务 ID 为空或重复"));
+        }
+        transfers.insert(transfer_id.clone(), cancel.clone());
+    }
 
     let mut sink = ChannelTransferSink {
         ch: on_event.clone(),
@@ -1850,12 +1852,23 @@ pub async fn transfer_start(
 }
 
 #[tauri::command]
-pub fn transfer_cancel(state: State<'_, AppState>) -> Result<usize> {
-    let map = state.transfers.lock().unwrap();
-    for flag in map.values() {
-        flag.store(true, std::sync::atomic::Ordering::Relaxed);
-    }
-    Ok(map.len())
+pub fn transfer_cancel(state: State<'_, AppState>, transfer_id: String) -> Result<bool> {
+    let tasks = state
+        .transfers
+        .lock()
+        .map_err(|_| AppError::msg("无法读取传输任务"))?;
+    Ok(cancel_transfer(&tasks, &transfer_id))
+}
+
+fn cancel_transfer(
+    map: &std::collections::HashMap<String, Arc<std::sync::atomic::AtomicBool>>,
+    transfer_id: &str,
+) -> bool {
+    let Some(flag) = map.get(transfer_id) else {
+        return false;
+    };
+    flag.store(true, std::sync::atomic::Ordering::Release);
+    true
 }
 
 // ---------------------------------------------------------------- 结构同步
@@ -2631,10 +2644,39 @@ pub fn user_privileges() -> Vec<&'static str> {
 
 /// 计划缓存：前端拿到 plan_id 后调用 apply，避免把整份数据在 IPC 里来回传
 struct PlanCache {
-    map: std::collections::HashMap<
-        String,
-        (crate::data_sync::DataSyncPlan, crate::data_sync::PlanData),
-    >,
+    map: std::collections::HashMap<String, CachedPlan>,
+}
+
+struct CachedPlan {
+    target: SyncTarget,
+    plan: crate::data_sync::DataSyncPlan,
+    data: crate::data_sync::PlanData,
+}
+
+struct SyncTarget {
+    session: String,
+    database: String,
+    table: String,
+    options: crate::data_sync::DataSyncOptions,
+}
+
+impl SyncTarget {
+    fn validate(
+        &self,
+        session: &str,
+        database: &str,
+        table: &str,
+        options: &crate::data_sync::DataSyncOptions,
+    ) -> Result<()> {
+        if self.session != session
+            || self.database != database
+            || self.table != table
+            || &self.options != options
+        {
+            return Err(AppError::msg("同步目标或选项已改变，请重新比对"));
+        }
+        Ok(())
+    }
 }
 
 impl PlanCache {
@@ -2682,11 +2724,19 @@ pub async fn data_sync_plan(
     )
     .await?;
     let plan_id = uuid::Uuid::new_v4().to_string();
-    plan_cache()
-        .lock()
-        .unwrap()
-        .map
-        .insert(plan_id.clone(), (plan.clone(), data));
+    plan_cache().lock().unwrap().map.insert(
+        plan_id.clone(),
+        CachedPlan {
+            target: SyncTarget {
+                session: tgt_session_id,
+                database: tgt_database,
+                table: tgt_table,
+                options,
+            },
+            plan: plan.clone(),
+            data,
+        },
+    );
     Ok(DataSyncPlanResult { plan_id, plan })
 }
 
@@ -2700,14 +2750,15 @@ pub async fn data_sync_apply(
     tgt_table: String,
     options: crate::data_sync::DataSyncOptions,
 ) -> Result<crate::data_sync::DataSyncResult> {
-    let (plan, data) = plan_cache()
+    let CachedPlan { target, plan, data } = plan_cache()
         .lock()
         .unwrap()
         .map
         .remove(&plan_id)
         .ok_or_else(|| AppError::msg("同步计划已过期，请重新比对"))?;
 
-    let tgt = state.sessions.get(&tgt_session_id)?;
+    target.validate(&tgt_session_id, &tgt_database, &tgt_table, &options)?;
+    let tgt = state.sessions.get(&target.session)?;
     let cancel = Arc::new(std::sync::atomic::AtomicBool::new(false));
     let job_id = format!("sync:{}", uuid::Uuid::new_v4());
     state
@@ -2734,11 +2785,11 @@ pub async fn data_sync_apply(
     let mut sink = Sink(on_event);
     let r = crate::data_sync::apply(
         tgt,
-        &tgt_database,
-        &tgt_table,
+        &target.database,
+        &target.table,
         &plan,
         data,
-        &options,
+        &target.options,
         cancel,
         &mut sink,
     )
@@ -3352,6 +3403,39 @@ pub async fn debug_script(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn transfer_cancel_is_scoped_to_one_task() {
+        use std::sync::{
+            Arc,
+            atomic::{AtomicBool, Ordering},
+        };
+        let flags = std::collections::HashMap::from([
+            ("a".to_string(), Arc::new(AtomicBool::new(false))),
+            ("b".to_string(), Arc::new(AtomicBool::new(false))),
+        ]);
+        assert!(!super::cancel_transfer(&flags, "missing"));
+        assert!(super::cancel_transfer(&flags, "a"));
+        assert!(flags["a"].load(Ordering::Acquire));
+        assert!(!flags["b"].load(Ordering::Acquire));
+    }
+
+    #[test]
+    fn sync_plan_rejects_changed_destination_or_options() {
+        let mut options = crate::data_sync::DataSyncOptions::default();
+        let target = super::SyncTarget {
+            session: "s".into(),
+            database: "db".into(),
+            table: "a".into(),
+            options: options.clone(),
+        };
+        assert!(target.validate("s", "db", "a", &options).is_ok());
+        assert!(target.validate("s2", "db", "a", &options).is_err());
+        assert!(target.validate("s", "db2", "a", &options).is_err());
+        assert!(target.validate("s", "db", "b", &options).is_err());
+        options.do_delete = true;
+        assert!(target.validate("s", "db", "a", &options).is_err());
+    }
+
     #[test]
     fn grid_requires_complete_unique_key() {
         use crate::driver::CellValue;

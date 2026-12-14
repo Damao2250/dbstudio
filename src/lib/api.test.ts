@@ -366,14 +366,15 @@ describe('传输 / 同步 / 备份', () => {
 
   it('transferStart 带 Channel', async () => {
     const spec = {} as never;
-    await api.transferStart({ spec, onEvent: () => {} });
+    await api.transferStart({ spec, transferId: 'task1', onEvent: () => {} });
+    expect(lastArgs().transferId).toBe('task1');
     expect(lastArgs().onEvent).toBeTruthy();
     expect(lastArgs().spec).toBe(spec);
   });
 
-  it('transferCancel 无参', async () => {
-    await api.transferCancel();
-    expect(calls[0]).toEqual({ cmd: 'transfer_cancel', args: undefined });
+  it('transferCancel 指定任务', async () => {
+    await api.transferCancel('task1');
+    expect(calls[0]).toEqual({ cmd: 'transfer_cancel', args: { transferId: 'task1' } });
   });
 
   it('schemaCompare 传对象参数，options 默认 null', async () => {

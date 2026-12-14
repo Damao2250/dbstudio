@@ -184,6 +184,17 @@ async fn sqlite_atomic_overwrite_preserves_original_on_late_failure() {
         target: "id".into(),
     }];
     let mut sink = TestSink::new();
+    let cancelled = run(
+        conn.clone(),
+        conn.clone(),
+        &spec,
+        Arc::new(AtomicBool::new(true)),
+        &mut sink,
+    )
+    .await
+    .unwrap_err();
+    assert_eq!(cancelled.to_string(), "传输已取消");
+    assert!(!sink.finished);
     let err = run(
         conn.clone(),
         conn.clone(),
@@ -382,7 +393,7 @@ async fn transfer_cancel_stops_early() {
     // 一开始就置位取消
     let cancel = Arc::new(AtomicBool::new(true));
     let mut sink = TestSink::new();
-    let n = run(
+    let err = run(
         conn.clone(),
         conn.clone(),
         &spec_for(TransferMode::Truncate, 10, "_xfer_src2", "_xfer_dst2"),
@@ -390,8 +401,9 @@ async fn transfer_cancel_stops_early() {
         &mut sink,
     )
     .await
-    .expect("cancelled run should not error");
-    assert_eq!(n, 0, "取消后不应写入任何行");
+    .unwrap_err();
+    assert_eq!(err.to_string(), "传输已取消");
+    assert!(!sink.finished);
     assert_eq!(count(&conn, "_xfer_dst2").await, 0);
 
     for t in ["_xfer_src2", "_xfer_dst2"] {
