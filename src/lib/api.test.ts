@@ -1,4 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
+import type { CellValue } from './types';
 
 /**
  * api.ts 是前后端唯一的通道，必须逐行验证：
@@ -261,12 +262,14 @@ describe('行编辑', () => {
   });
 
   it('rowUpdate 传 changes + pk', async () => {
-    await api.rowUpdate('s1', 'db', 't', [['a', { t: 'Int', v: 2 }]], [['id', { t: 'Int', v: 1 }]]);
+    const original: [string, CellValue][] = [['a', { t: 'Int', v: 1 }]];
+    await api.rowUpdate('s1', 'db', 't', [['a', { t: 'Int', v: 2 }]], [['id', { t: 'Int', v: 1 }]], original);
     expect(lastArgs()).toEqual({
       sessionId: 's1',
       database: 'db',
       table: 't',
       set: [['a', { t: 'Int', v: 2 }]],
+      original,
       pk: [['id', { t: 'Int', v: 1 }]],
     });
   });

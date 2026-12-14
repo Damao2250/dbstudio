@@ -67,6 +67,23 @@ describe('空状态', () => {
 });
 
 describe('单元格选择与复制', () => {
+  it('粘贴两行只请求一次批量预览，超出页面时整批拒绝', () => {
+    const onPasteCells = vi.fn();
+    const onCommit = vi.fn();
+    const { container } = renderGrid({ editable: true, onCommit, onPasteCells });
+    fireEvent.mouseDown(cellAt(container, 0, 1));
+    const paste = (text: string) => fireEvent.paste(container.querySelector('.grid-scroll')!, {
+      clipboardData: { getData: () => text },
+    });
+    paste('x\r\ny\r\n');
+    expect(onPasteCells).toHaveBeenCalledWith([
+      { row: 0, col: 1, text: 'x' }, { row: 1, col: 1, text: 'y' },
+    ]);
+    paste('x\ty\tz\tu\tv');
+    expect(onPasteCells).toHaveBeenCalledTimes(1);
+    expect(onCommit).not.toHaveBeenCalled();
+  });
+
   it('点击单元格设置光标', () => {
     const { container } = renderGrid();
     fireEvent.mouseDown(cellAt(container, 0, 1));

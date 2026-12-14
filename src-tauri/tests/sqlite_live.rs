@@ -27,6 +27,133 @@ fn cfg(path: &str) -> ConnConfig {
 }
 
 #[tokio::test]
+async fn sqlite_grid_batch_is_atomic() {
+    use dbstudio_lib::commands::{GridChange, apply_grid_batch};
+    let tmp = tempfile::tempdir().unwrap();
+    let file = tmp.path().join("atomic.sqlite");
+    let conn = driver_for(DbKind::Sqlite)
+        .unwrap()
+        .connect(&cfg(file.to_str().unwrap()))
+        .await
+        .unwrap();
+    conn.exec("CREATE TABLE items(id INTEGER PRIMARY KEY, v TEXT); INSERT INTO items VALUES (1,'a'),(2,'b')").await.unwrap();
+    let pk = |i| vec![("id".into(), CellValue::Int(i))];
+    let edit = |id, old: &str| GridChange::Update {
+        pk: pk(id),
+        set: vec![("v".into(), CellValue::Text("new".into()))],
+        original: vec![("v".into(), CellValue::Text(old.into()))],
+    };
+    let delete = |id| GridChange::Delete { pk: pk(id) };
+    for changes in [
+        vec![edit(1, "a"), edit(2, "stale")],
+        vec![delete(1), delete(99)],
+    ] {
+        let err = apply_grid_batch(conn.as_ref(), "main".into(), "items".into(), changes)
+            .await
+            .unwrap_err();
+        assert!(err.to_string().contains("回滚"), "{err}");
+        let (_, rows) = conn
+            .query_rows("SELECT v FROM items ORDER BY id", 3)
+            .await
+            .unwrap();
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[0][0].as_text().as_deref(), Some("a"));
+        assert_eq!(rows[1][0].as_text().as_deref(), Some("b"));
+    }
+    let n = apply_grid_batch(
+        conn.as_ref(),
+        "main".into(),
+        "items".into(),
+        vec![edit(1, "a"), edit(2, "b")],
+    )
+    .await
+    .unwrap();
+    assert_eq!(n, 2);
+    let (_, rows) = conn
+        .query_rows("SELECT count(*) FROM items WHERE v='new'", 1)
+        .await
+        .unwrap();
+    assert_eq!(rows[0][0].as_text().as_deref(), Some("2"));
+}
+
+#[tokio::test]
+async fn grid_and_script_failure_boundaries() {
+    use std::sync::atomic::AtomicBool;
+    let tmp = tempfile::tempdir().unwrap();
+    let file = tmp.path().join("edits.db");
+    let conn = driver_for(DbKind::Sqlite)
+        .unwrap()
+        .connect(&cfg(file.to_str().unwrap()))
+        .await
+        .unwrap();
+    conn.exec("CREATE TABLE edits(id INTEGER PRIMARY KEY, v TEXT)")
+        .await
+        .unwrap();
+    let add = "INSERT INTO edits VALUES (1, 'before')";
+    let stmts = vec![
+        add.to_string(),
+        add.to_string(),
+        "DELETE FROM edits".to_string(),
+    ];
+    let tx = conn.run_in_transaction(&stmts, false).await.unwrap();
+    assert!(tx.rolled_back);
+    assert_eq!(tx.steps.len(), 2);
+    assert!(tx.steps[0].ok && !tx.steps[1].ok);
+    assert!(
+        conn.query_rows("SELECT id FROM edits", 1)
+            .await
+            .unwrap()
+            .1
+            .is_empty()
+    );
+    assert!(
+        conn.run_script(&stmts, false, &AtomicBool::new(true))
+            .await
+            .is_empty()
+    );
+    let steps = conn
+        .run_script(&stmts, false, &AtomicBool::new(false))
+        .await;
+    assert_eq!(steps.len(), 2);
+    assert!(steps[0].result.is_ok() && steps[1].result.is_err());
+    let update = "UPDATE edits SET v = 'after' WHERE id = 1 AND v = 'before'";
+    assert_eq!(conn.exec_row(update).await.unwrap(), 1);
+    assert_eq!(conn.exec_row(update).await.unwrap(), 0);
+    let steps = conn.run_script(&stmts, true, &AtomicBool::new(false)).await;
+    assert_eq!(steps.len(), 3);
+    assert!(steps[2].result.is_ok());
+    conn.close().await;
+}
+
+#[tokio::test]
+#[ignore = "百万行分页基准，使用 --ignored --nocapture 单独执行"]
+async fn million_row_paging() {
+    let tmp = tempfile::tempdir().unwrap();
+    let file = tmp.path().join("million.sqlite");
+    let conn = driver_for(DbKind::Sqlite)
+        .unwrap()
+        .connect(&cfg(file.to_str().unwrap()))
+        .await
+        .unwrap();
+    conn.exec("CREATE TABLE items(id INTEGER PRIMARY KEY, label TEXT)")
+        .await
+        .unwrap();
+    conn.exec("WITH RECURSIVE ids(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM ids WHERE i < 1000000) INSERT INTO items SELECT i, printf('row-%d', i) FROM ids").await.unwrap();
+    for offset in [0u64, 499_800, 999_800] {
+        let sql = conn
+            .dialect()
+            .select_page("main", "items", 200, offset, Some("id ASC"), None);
+        let start = std::time::Instant::now();
+        let (_, rows) = conn.query_rows(&sql, 200).await.unwrap();
+        eprintln!("offset={offset} elapsed={:?}", start.elapsed());
+        assert_eq!(rows.len(), 200);
+        assert_eq!(rows[0][0].as_text().unwrap(), (offset + 1).to_string());
+        assert_eq!(rows[199][0].as_text().unwrap(), (offset + 200).to_string());
+    }
+    conn.close().await;
+}
+
+#[tokio::test]
 async fn sqlite_end_to_end() {
     let path = std::env::temp_dir().join("dbstudio_it.db");
     let _ = std::fs::remove_file(&path);

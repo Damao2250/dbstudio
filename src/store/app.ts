@@ -8,9 +8,9 @@ import {
   queryParamsApply,
   queryParamsScan,
 } from '../lib/api';
-import { textToCell } from '../lib/types';
+import { cellText, textToCell } from '../lib/types';
 import { mergeFilter } from '../lib/filter';
-import { queryParamsDialog } from '../lib/ui';
+import { confirmDialog, queryParamsDialog } from '../lib/ui';
 import { compileFilters } from '../lib/colFilter';
 import type { ColFilter } from '../lib/colFilter';
 import { compileAdv } from '../lib/advFilter';
@@ -361,6 +361,7 @@ interface AppStore {
   /** 设置高级筛选（null = 清除） */
   setAdvFilter: (id: string, g: AdvGroup | null) => void;
   updateCell: (id: string, rowIdx: number, colIdx: number, text: string) => Promise<void>;
+  pasteCells: (id: string, cells: { row: number; col: number; text: string }[]) => Promise<void>;
   deleteRow: (id: string, rowIdx: number) => Promise<void>;
   deleteRows: (id: string, rowIdxs: number[]) => Promise<void>;
   insertRow: (id: string, values: Record<string, string>) => Promise<void>;
@@ -401,6 +402,36 @@ const newId = () => `tab-${++seq}-${Date.now().toString(36)}`;
 
 /** 每个数据标签的请求序号，用于丢弃过期响应（避免快速翻页/排序时结果错乱） */
 const dataSeq = new Map<string, number>();
+const pastePending = new Set<string>();
+
+function editedValue(text: string, original: CellValue): CellValue {
+  if (original.t === 'Bytes') throw new Error('二进制预览不可直接写回');
+  const value = textToCell(text, original);
+  if ((original.t === 'Int' || original.t === 'UInt') && value.t !== 'Null') {
+    if (!/^[+-]?\d+$/.test(text.trim())) throw new Error('请输入完整的十进制整数');
+    const n = BigInt(text.trim());
+    if (original.t === 'UInt' ? n < 0n || n >= (1n << 64n) : n < -(1n << 63n) || n >= (1n << 63n)) {
+      throw new Error('整数超出字段范围');
+    }
+  }
+  return value;
+}
+
+function rowKey(data: DataState, rowIdx: number): [string, CellValue][] {
+  const row = data.rows[rowIdx];
+  if (!data.pk.length || new Set(data.pk).size !== data.pk.length) {
+    throw new Error('该表没有主键或主键定义不完整');
+  }
+  return data.pk.map((name) => {
+    const i = data.columns.findIndex((c) => c.name === name);
+    const v = row?.[i];
+    if (!v || v.t === 'Null' || v.t === 'Bytes' ||
+        ((v.t === 'Int' || v.t === 'UInt') && typeof v.v === 'number' && !Number.isSafeInteger(v.v))) {
+      throw new Error(`第 ${rowIdx + 1} 行主键 ${name} 无法精确定位，请刷新后重试`);
+    }
+    return [name, v];
+  });
+}
 
 const errStr = (e: unknown) => (typeof e === 'string' ? e : String(e));
 
@@ -1375,22 +1406,30 @@ export const useApp = create<AppStore>((set, get) => ({
     const s = sessionOf(get(), tab?.connId);
     if (!s || !tab) return;
     let text = (sqlOverride ?? tab.sql).trim();
-    if (!text) return;
+    if (!text || tab.running) return;
+    const queryId = crypto.randomUUID();
+    const current = () => get().tabs.some((t) => t.id === id && t.queryId === queryId);
+    get().patchTab(id, { running: true, queryId, status: '准备查询…' });
 
     // 有 :name 占位符就先让用户填值，再按方言转义替换
     try {
       const params = await queryParamsScan(text);
+      if (!current()) return;
       if (params.length > 0) {
         const values = await queryParamsDialog(text, params);
-        if (values === null) return; // 用户取消
+        if (!current()) return;
+        if (values === null) {
+          get().patchTab(id, { running: false, queryId: null, status: tab.status });
+          return;
+        }
         text = await queryParamsApply(s.session_id, text, values);
       }
     } catch (e) {
-      get().patchTab(id, { error: errStr(e), running: false, status: '参数处理失败' });
+      if (current()) get().patchTab(id, { error: errStr(e), running: false, queryId: null, status: '参数处理失败' });
       return;
     }
 
-    const queryId = crypto.randomUUID();
+    if (!current()) return;
     const sets: ResultSet[] = [];
     debugLog(get, 'debug', `执行 SQL：${text.slice(0, 200)}`);
     get().patchTab(id, {
@@ -1412,6 +1451,7 @@ export const useApp = create<AppStore>((set, get) => ({
         database: tab.db,
         queryId,
         onEvent: (e) => {
+          if (!current()) return;
           if (e.event === 'started') {
             sets.push({
               stmtIndex: e.stmt_index,
@@ -1440,6 +1480,7 @@ export const useApp = create<AppStore>((set, get) => ({
           }
         },
       });
+      if (!current()) return;
       const ms = Math.round(performance.now() - t0);
       debugLog(get, 'debug', `查询完成：${summary.rows} 行 / 影响 ${summary.affected} 行 / ${ms} ms`);
       get().patchTab(id, {
@@ -1451,7 +1492,7 @@ export const useApp = create<AppStore>((set, get) => ({
         }`,
       });
       // 数据可能变了，刷新对象树里的表。按标签所属连接写回，避免切连接后串数据。
-      if (tab.db) {
+      if (tab.db && !/^select\b[^;]*;?$/i.test(text)) {
         const tables = await api.metaTables(s.session_id, tab.db).catch(() => null);
         if (tables) {
           const connId = tab.connId ?? get().activeConnId;
@@ -1467,6 +1508,7 @@ export const useApp = create<AppStore>((set, get) => ({
         }
       }
     } catch (e) {
+      if (!current()) return;
       debugLog(get, 'error', `查询失败：${errStr(e)}`);
       get().patchTab(id, { running: false, queryId: null, error: errStr(e), status: '执行失败' });
     }
@@ -1571,7 +1613,7 @@ export const useApp = create<AppStore>((set, get) => ({
           ...d,
           columns: page.columns,
           rows: page.rows,
-          total: page.total,
+          total: withTotal ? page.total : d.total,
           sql: page.sql,
           pk,
           loading: false,
@@ -1598,17 +1640,75 @@ export const useApp = create<AppStore>((set, get) => ({
       return;
     }
     const col = columns[colIdx];
-    const value = textToCell(text, row[colIdx]);
-    const pkValues: [string, CellValue][] = pk.map((name) => {
-      const i = columns.findIndex((c) => c.name === name);
-      return [name, row[i]];
-    });
+    const original = row[colIdx];
+    if (!col || !original || tab.data.loading) return;
     try {
-      const res = await api.rowUpdate(s.session_id, tab.db, tab.table, [[col.name, value]], pkValues);
-      get().patchTab(id, { status: `已更新 ${res.affected} 行 · ${res.sql}` });
+      const pkValues = rowKey(tab.data, rowIdx);
+      const value = editedValue(text, original);
+      const res = await api.rowUpdate(s.session_id, tab.db, tab.table,
+        [[col.name, value]], pkValues, [[col.name, original]]);
       await get().loadData(id);
+      get().patchTab(id, { status: `已更新 ${res.affected} 行 · ${res.sql}` });
     } catch (e) {
       get().patchTab(id, { error: errStr(e) });
+    }
+  },
+
+  pasteCells: async (id, cells) => {
+    const tab = get().tabs.find((t) => t.id === id);
+    const s = sessionOf(get(), tab?.connId);
+    if (!s || !tab?.data || !tab.db || !tab.table || tab.data.loading || pastePending.has(id)) return;
+    const data = tab.data;
+    const current = () => get().tabs.find((t) => t.id === id)?.data === data &&
+      sessionOf(get(), tab.connId)?.session_id === s.session_id;
+    type Pair = [string, CellValue];
+    const updates = new Map<number, { key: Pair[]; set: Pair[]; old: Pair[] }>();
+    const preview: string[] = [];
+    let count = 0;
+    let submitted = false;
+    pastePending.add(id);
+    try {
+      for (const { row, col, text } of cells) {
+        const name = data.columns[col]?.name;
+        const old = data.rows[row]?.[col];
+        if (!name || !old) throw new Error('粘贴范围超出当前页');
+        const value = editedValue(text, old);
+        if (old.t === value.t && cellText(old) === cellText(value)) continue;
+        if (data.pk.includes(name)) throw new Error('批量粘贴不能修改主键，请单独编辑');
+        const entry = updates.get(row) ?? { key: rowKey(data, row), set: [], old: [] };
+        entry.set.push([name, value]);
+        entry.old.push([name, old]);
+        updates.set(row, entry);
+        count++;
+        if (preview.length < 8) {
+          const show = (v: CellValue) => v.t === 'Null' ? 'NULL' : JSON.stringify(cellText(v).slice(0, 60));
+          preview.push(`第 ${data.offset + row + 1} 行 · ${name}：${show(old)} → ${show(value)}`);
+        }
+      }
+      if (!count) return;
+      if (count > preview.length) preview.push(`另有 ${count - preview.length} 处变更`);
+      const ok = await confirmDialog({
+        title: `粘贴到 ${tab.db}.${tab.table}`,
+        message: [`${updates.size} 行，${count} 个单元格`, ...preview,
+          '整批提交，写入冲突时回滚。'].join('\n'),
+        okText: '确认写入',
+      });
+      if (!ok) return;
+      if (!current()) throw new Error('数据页或连接已变化，请重新粘贴');
+      const changes = Array.from(updates.values(), ({ key, set, old }) => ({
+        op: 'update' as const, pk: key, set, original: old,
+      }));
+      submitted = true;
+      const written = await api.rowBatch(s.session_id, tab.db, tab.table, changes);
+      if (current()) {
+        await get().loadData(id);
+        get().patchTab(id, { status: `已粘贴 ${written} 行，${count} 个单元格` });
+      }
+    } catch (e) {
+      if (submitted && current()) await get().loadData(id);
+      get().patchTab(id, { error: `粘贴停止：${errStr(e)}` });
+    } finally {
+      pastePending.delete(id);
     }
   },
 
@@ -1616,21 +1716,18 @@ export const useApp = create<AppStore>((set, get) => ({
     const tab = get().tabs.find((t) => t.id === id);
     const s = sessionOf(get(), tab?.connId);
     if (!s || !tab?.data || !tab.db || !tab.table) return;
-    const { columns, rows, pk } = tab.data;
+    const { rows, pk } = tab.data;
     const row = rows[rowIdx];
-    if (!row) return;
+    if (!row || tab.data.loading) return;
     if (!pk.length) {
       get().patchTab(id, { error: '该表没有主键，无法安全删除' });
       return;
     }
-    const pkValues: [string, CellValue][] = pk.map((name) => {
-      const i = columns.findIndex((c) => c.name === name);
-      return [name, row[i]];
-    });
     try {
+      const pkValues = rowKey(tab.data, rowIdx);
       const res = await api.rowDelete(s.session_id, tab.db, tab.table, pkValues);
-      get().patchTab(id, { status: `已删除 ${res.affected} 行` });
       await get().loadData(id);
+      get().patchTab(id, { status: `已删除 ${res.affected} 行` });
     } catch (e) {
       get().patchTab(id, { error: errStr(e) });
     }
@@ -1640,32 +1737,23 @@ export const useApp = create<AppStore>((set, get) => ({
     const tab = get().tabs.find((t) => t.id === id);
     const s = sessionOf(get(), tab?.connId);
     if (!s || !tab?.data || !tab.db || !tab.table) return;
-    const { columns, rows, pk } = tab.data;
+    const data = tab.data;
+    const { pk } = data;
+    if (data.loading || !rowIdxs.length) return;
     if (!pk.length) {
       get().patchTab(id, { error: '该表没有主键，无法安全删除' });
       return;
     }
-    let deleted = 0;
     try {
-      for (const rowIdx of rowIdxs) {
-        const row = rows[rowIdx];
-        if (!row) continue;
-        const pkValues: [string, CellValue][] = pk.map((name) => {
-          const i = columns.findIndex((c) => c.name === name);
-          return [name, row[i]];
-        });
-        const res = await api.rowDelete(s.session_id, tab.db, tab.table, pkValues);
-        deleted += res.affected;
-      }
+      const keys = [...new Set(rowIdxs)].map((idx) => rowKey(data, idx));
+      const deleted = keys.length === 1
+        ? (await api.rowDelete(s.session_id, tab.db, tab.table, keys[0])).affected
+        : await api.rowBatch(s.session_id, tab.db, tab.table, keys.map((pk) => ({ op: 'delete', pk })));
+      await get().loadData(id);
       get().patchTab(id, { status: `已删除 ${deleted} 行` });
-      await get().loadData(id);
     } catch (e) {
-      // 中途失败时前面几行已经删掉了，必须重新加载，
-      // 否则界面还显示着已被删除的行，用户会以为没生效
-      get().patchTab(id, {
-        error: deleted > 0 ? `已删除 ${deleted} 行后失败：${errStr(e)}` : errStr(e),
-      });
       await get().loadData(id);
+      get().patchTab(id, { error: `删除失败：${errStr(e)}` });
     }
   },
 

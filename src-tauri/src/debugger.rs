@@ -1218,12 +1218,13 @@ pub async fn debug(
     }
 
     // 如实报告：没开成事务就不能说「已回滚」
-    if opts.rollback && !outcome.in_transaction && error.is_empty() {
-        error = "无法开启事务，语句已直接执行（未受回滚保护）".into();
-    }
-    // 提交/回滚失败必须报出来，否则用户会以为数据已经落地
-    if !outcome.commit_error.is_empty() && error.is_empty() {
-        error = outcome.commit_error.clone();
+    if !outcome.commit_error.is_empty() {
+        if !error.is_empty() {
+            error.push_str("；");
+        }
+        error.push_str(&outcome.commit_error);
+    } else if opts.rollback && !outcome.in_transaction && error.is_empty() {
+        error = "驱动未开启事务，无法确认回滚".into();
     }
 
     Ok(DebugResult {

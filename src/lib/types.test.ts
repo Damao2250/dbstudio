@@ -90,8 +90,16 @@ describe('textToCell', () => {
     expect(textToCell('42', { t: 'Int', v: 1 })).toEqual({ t: 'Int', v: 42 });
   });
 
-  it('原值是 Int 但输入小数时截断', () => {
-    expect(textToCell('42.9', { t: 'Int', v: 1 })).toEqual({ t: 'Int', v: 42 });
+  it('整数列不静默截断小数', () => {
+    expect(textToCell('42.9', { t: 'Int', v: 1 })).toEqual({ t: 'Text', v: '42.9' });
+  });
+
+  it('超过安全范围的整数保留全部十进制位和类型', () => {
+    const v = '18446744073709551615';
+    expect(textToCell(v, { t: 'UInt', v: 1 })).toEqual({ t: 'UInt', v });
+    expect(textToCell('-9223372036854775808', { t: 'Int', v: 1 })).toEqual({
+      t: 'Int', v: '-9223372036854775808',
+    });
   });
 
   it('原值是 Int 但输入负数', () => {

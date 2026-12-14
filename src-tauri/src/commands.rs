@@ -975,11 +975,8 @@ pub async fn run_sql_file(
 ) -> Result<RunFileResult> {
     let conn = state.sessions.get(&session_id)?;
     let raw = std::fs::read(&path)?;
-    // 容忍非 UTF-8 文件（GBK 等）：先按 UTF-8 读，失败再 lossy
-    let text = match String::from_utf8(raw) {
-        Ok(t) => t,
-        Err(e) => String::from_utf8_lossy(e.as_bytes()).to_string(),
-    };
+    let text = String::from_utf8(raw)
+        .map_err(|_| AppError::msg("SQL 文件不是有效的 UTF-8，请转换编码后再执行"))?;
     let text = text.trim_start_matches('\u{feff}').to_string();
 
     let mut stmts = conn.dialect().split_statements(&text);
@@ -993,17 +990,18 @@ pub async fn run_sql_file(
     let mut succeeded = 0usize;
     let mut failed = 0usize;
 
-    for (index, sql) in stmts.into_iter().enumerate() {
-        let started_ms = chrono::Utc::now().timestamp_millis();
-        let t0 = Instant::now();
-        match conn.exec(&sql).await {
+    let cancel = std::sync::atomic::AtomicBool::new(false);
+    let results = conn.run_script(&stmts, continue_on_error, &cancel).await;
+    for (index, (sql, step)) in stmts.into_iter().zip(results).enumerate() {
+        let started_ms = step.started_ms;
+        match step.result {
             Ok(n) => {
                 succeeded += 1;
                 record_command(
                     &session_id,
                     &sql,
                     started_ms,
-                    t0.elapsed().as_millis() as u64,
+                    step.elapsed_ms,
                     0,
                     n,
                     true,
@@ -1024,7 +1022,7 @@ pub async fn run_sql_file(
                     &session_id,
                     &sql,
                     started_ms,
-                    t0.elapsed().as_millis() as u64,
+                    step.elapsed_ms,
                     0,
                     0,
                     false,
@@ -1349,7 +1347,40 @@ pub async fn row_insert(
 ) -> Result<RowOpResult> {
     let conn = state.sessions.get(&session_id)?;
     let sql = conn.dialect().insert_row(&database, &table, &values);
-    let affected = conn.exec(&sql).await?;
+    let affected = conn.exec_row(&sql).await?;
+    Ok(RowOpResult { sql, affected })
+}
+
+fn validate_row_key(keys: &[String], pk: &[(String, CellValue)]) -> Result<()> {
+    if keys.is_empty()
+        || pk.len() != keys.len()
+        || keys
+            .iter()
+            .any(|k| pk.iter().filter(|(name, _)| name == k).count() != 1)
+    {
+        return Err(AppError::msg("主键不完整或表结构已变更，请重新打开表"));
+    }
+    if pk
+        .iter()
+        .any(|(_, value)| matches!(value, CellValue::Null | CellValue::Bytes { .. }))
+    {
+        return Err(AppError::msg("主键为空或仅有二进制预览，无法安全定位记录"));
+    }
+    Ok(())
+}
+
+async fn checked_row_write(conn: &dyn Connection, sql: String) -> Result<RowOpResult> {
+    let affected = conn.exec_row(&sql).await?;
+    if affected == 0 {
+        return Err(AppError::msg(
+            "未修改记录：数据可能已被修改或删除，请刷新后确认",
+        ));
+    }
+    if affected != 1 {
+        return Err(AppError::msg(format!(
+            "实际影响 {affected} 行，请立即核对数据"
+        )));
+    }
     Ok(RowOpResult { sql, affected })
 }
 
@@ -1361,16 +1392,108 @@ pub async fn row_update(
     table: String,
     set: Vec<(String, CellValue)>,
     pk: Vec<(String, CellValue)>,
+    original: Vec<(String, CellValue)>,
 ) -> Result<RowOpResult> {
-    if pk.is_empty() {
-        return Err(AppError::msg(
-            "该表没有主键，无法安全更新（请用 SQL 编辑器手动处理）",
-        ));
-    }
     let conn = state.sessions.get(&session_id)?;
-    let sql = conn.dialect().update_row(&database, &table, &set, &pk);
-    let affected = conn.exec(&sql).await?;
-    Ok(RowOpResult { sql, affected })
+    let keys = conn.primary_key(&database, &table).await?;
+    let sql = grid_update_sql(conn.as_ref(), &database, &table, &keys, set, pk, original)?;
+    checked_row_write(conn.as_ref(), sql).await
+}
+
+type CellPairs = Vec<(String, CellValue)>;
+
+fn grid_update_sql(
+    conn: &dyn Connection,
+    database: &str,
+    table: &str,
+    keys: &[String],
+    set: CellPairs,
+    pk: CellPairs,
+    original: CellPairs,
+) -> Result<String> {
+    validate_row_key(keys, &pk)?;
+    if set.is_empty()
+        || set.len() != original.len()
+        || set
+            .iter()
+            .zip(&original)
+            .any(|((name, _), (old_name, old))| {
+                name != old_name || matches!(old, CellValue::Bytes { .. })
+            })
+    {
+        return Err(AppError::msg("缺少完整的原字段值，无法检查并发修改"));
+    }
+    let mut conditions = pk;
+    conditions.extend(
+        original
+            .into_iter()
+            .filter(|(name, _)| !keys.contains(name)),
+    );
+    Ok(conn
+        .dialect()
+        .update_row(database, table, &set, &conditions))
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "op", rename_all = "lowercase")]
+pub enum GridChange {
+    Update {
+        pk: CellPairs,
+        set: CellPairs,
+        original: CellPairs,
+    },
+    Delete {
+        pk: CellPairs,
+    },
+}
+
+#[tauri::command]
+pub async fn row_batch(
+    state: State<'_, AppState>,
+    session_id: String,
+    database: String,
+    table: String,
+    changes: Vec<GridChange>,
+) -> Result<u64> {
+    let conn = state.sessions.get(&session_id)?;
+    apply_grid_batch(conn.as_ref(), database, table, changes).await
+}
+
+pub async fn apply_grid_batch(
+    conn: &dyn Connection,
+    database: String,
+    table: String,
+    changes: Vec<GridChange>,
+) -> Result<u64> {
+    if changes.is_empty() {
+        return Ok(0);
+    }
+    let keys = conn.primary_key(&database, &table).await?;
+    let mut writes = Vec::with_capacity(changes.len());
+    for change in changes {
+        let sql = match change {
+            GridChange::Update { pk, set, original } => {
+                if set.iter().any(|(name, _)| keys.contains(name)) {
+                    return Err(AppError::msg("批量写入不能修改主键"));
+                }
+                grid_update_sql(conn, &database, &table, &keys, set, pk, original)?
+            }
+            GridChange::Delete { pk } => {
+                validate_row_key(&keys, &pk)?;
+                conn.dialect().delete_row(&database, &table, &pk)
+            }
+        };
+        writes.push(Ok((1, sql)));
+    }
+    conn.write_atomic(crate::driver::atomic::WriteBatch {
+        database,
+        table,
+        clear: None,
+        expected: writes.len() as u64,
+        writes: Box::new(writes.into_iter()),
+        cancel: Default::default(),
+    })
+    .await
 }
 
 #[tauri::command]
@@ -1381,13 +1504,10 @@ pub async fn row_delete(
     table: String,
     pk: Vec<(String, CellValue)>,
 ) -> Result<RowOpResult> {
-    if pk.is_empty() {
-        return Err(AppError::msg("该表没有主键，无法安全删除"));
-    }
     let conn = state.sessions.get(&session_id)?;
+    validate_row_key(&conn.primary_key(&database, &table).await?, &pk)?;
     let sql = conn.dialect().delete_row(&database, &table, &pk);
-    let affected = conn.exec(&sql).await?;
-    Ok(RowOpResult { sql, affected })
+    checked_row_write(conn.as_ref(), sql).await
 }
 
 // ---------------------------------------------------------------- 表设计器
@@ -3232,6 +3352,22 @@ pub async fn debug_script(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn grid_requires_complete_unique_key() {
+        use crate::driver::CellValue;
+        let keys = vec!["tenant".to_string(), "id".to_string()];
+        let id = ("id".to_string(), CellValue::Int(3));
+        assert!(super::validate_row_key(&keys, std::slice::from_ref(&id)).is_err());
+        assert!(super::validate_row_key(&keys, &[id.clone(), id.clone()]).is_err());
+        assert!(
+            super::validate_row_key(&keys, &[id.clone(), ("tenant".into(), CellValue::Null)])
+                .is_err()
+        );
+        assert!(
+            super::validate_row_key(&keys, &[id, ("tenant".into(), CellValue::Int(7))]).is_ok()
+        );
+    }
+
     /// `app_info` 必须带编译时间戳。
     ///
     /// 这个时间戳是排查「后端命令 not found」的关键线索：

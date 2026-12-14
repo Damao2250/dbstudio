@@ -25,6 +25,7 @@ export function DataView({ tab }: { tab: Tab }) {
   const kind = tabSession?.kind ?? 'mysql';
   const loadData = useApp((s) => s.loadData);
   const updateCell = useApp((s) => s.updateCell);
+  const pasteCells = useApp((s) => s.pasteCells);
   const deleteRow = useApp((s) => s.deleteRow);
   const deleteRows = useApp((s) => s.deleteRows);
   const insertRow = useApp((s) => s.insertRow);
@@ -244,7 +245,7 @@ export function DataView({ tab }: { tab: Tab }) {
             rows={d.rows}
             rowIndex={Math.min(formRow, Math.max(0, d.rows.length - 1))}
             onRowChange={setFormRow}
-            editable={!readOnlyKind && !SYSTEM_DBS.includes(tab.db ?? '')}
+            editable={!d.loading && !!d.pk.length && !readOnlyKind && !SYSTEM_DBS.includes(tab.db ?? '')}
             pk={d.pk}
             onCommit={(r, c, text) => updateCell(tab.id, r, c, text)}
             onDeleteRow={(r) => deleteRow(tab.id, r)}
@@ -254,7 +255,7 @@ export function DataView({ tab }: { tab: Tab }) {
           columns={d.columns}
           rows={d.rows}
           version={version}
-          editable={!readOnlyKind && !SYSTEM_DBS.includes(tab.db ?? '')}
+          editable={!d.loading && !!d.pk.length && !readOnlyKind && !SYSTEM_DBS.includes(tab.db ?? '')}
           orderBy={d.orderBy}
           onSort={sortBy}
           quote={quote}
@@ -262,6 +263,7 @@ export function DataView({ tab }: { tab: Tab }) {
           storageKey={`${tab.connId ?? 'default'}.${tab.db}.${tab.table}`}
           tableName={tab.table}
           onCommit={(r, c, text) => updateCell(tab.id, r, c, text)}
+          onPasteCells={(cells) => void pasteCells(tab.id, cells)}
           onDeleteRow={(r) => deleteRow(tab.id, r)}
           onDeleteRows={(idxs) => void deleteRows(tab.id, idxs)}
           filterRow={{

@@ -194,9 +194,17 @@ export const api = {
     table: string,
     set: [string, CellValue][],
     pk: [string, CellValue][],
-  ) => invoke<RowOpResult>('row_update', { sessionId, database, table, set, pk }),
+    original: [string, CellValue][],
+  ) => invoke<RowOpResult>('row_update', { sessionId, database, table, set, pk, original }),
   rowDelete: (sessionId: string, database: string, table: string, pk: [string, CellValue][]) =>
     invoke<RowOpResult>('row_delete', { sessionId, database, table, pk }),
+  rowBatch: (
+    sessionId: string, database: string, table: string,
+    changes: (
+      | { op: 'delete'; pk: [string, CellValue][] }
+      | { op: 'update'; pk: [string, CellValue][]; set: [string, CellValue][]; original: [string, CellValue][] }
+    )[],
+  ) => invoke<number>('row_batch', { sessionId, database, table, changes }),
 
   tablePreviewCreate: (sessionId: string, database: string, spec: TableSpec) =>
     invoke<string[]>('table_preview_create', { sessionId, database, spec }),

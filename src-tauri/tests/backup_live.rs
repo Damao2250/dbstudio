@@ -59,6 +59,83 @@ fn cfg() -> ConnConfig {
 }
 
 #[tokio::test]
+async fn sqlite_archive_roundtrip_and_cancel() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("roundtrip.sqlite");
+    let path = dir.path().join("roundtrip.sql.gz");
+    let archive = path.to_str().unwrap();
+    let mut config = cfg();
+    config.kind = DbKind::Sqlite;
+    config.file = Some(db.to_string_lossy().into_owned());
+    let conn = driver_for(DbKind::Sqlite)
+        .unwrap()
+        .connect(&config)
+        .await
+        .unwrap();
+    conn.exec("CREATE TABLE sample(id INTEGER PRIMARY KEY, label TEXT, data BLOB)")
+        .await
+        .unwrap();
+    conn.exec("INSERT INTO sample VALUES(9223372036854775807, '测试;abc', X'00DEADBEEF')")
+        .await
+        .unwrap();
+    let opts = BackupOptions {
+        compress: true,
+        tables: Some(vec!["sample".into()]),
+        ..Default::default()
+    };
+    let flag = |cancelled| Arc::new(AtomicBool::new(cancelled));
+    let mut sink = TestSink::new();
+    let (rows, _) = dump(conn.clone(), "main", archive, &opts, flag(false), &mut sink)
+        .await
+        .unwrap();
+    assert_eq!(rows, 1);
+    let saved = std::fs::read(&path).unwrap();
+    let mut cancelled = TestSink::new();
+    assert!(
+        dump(
+            conn.clone(),
+            "main",
+            archive,
+            &opts,
+            flag(true),
+            &mut cancelled
+        )
+        .await
+        .is_err()
+    );
+    assert!(!cancelled.done);
+    assert_eq!(saved, std::fs::read(&path).unwrap());
+    conn.exec("DELETE FROM sample").await.unwrap();
+    let opts = RestoreOptions::default();
+    assert!(
+        restore(conn.clone(), archive, &opts, flag(true), &mut cancelled)
+            .await
+            .is_err()
+    );
+    assert!(
+        conn.query_rows("SELECT * FROM sample", 2)
+            .await
+            .unwrap()
+            .1
+            .is_empty()
+    );
+    let mut restored = TestSink::new();
+    restore(conn.clone(), archive, &opts, flag(false), &mut restored)
+        .await
+        .unwrap();
+    assert!(restored.done);
+    let (_, rows) = conn
+        .query_rows("SELECT id, label, hex(data) FROM sample", 2)
+        .await
+        .unwrap();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0][0].as_text().unwrap(), "9223372036854775807");
+    assert_eq!(rows[0][1].as_text().unwrap(), "测试;abc");
+    assert_eq!(rows[0][2].as_text().unwrap(), "00DEADBEEF");
+    conn.close().await;
+}
+
+#[tokio::test]
 async fn backup_and_restore_roundtrip() {
     let driver = driver_for(DbKind::Mysql).unwrap();
     if driver.test(&cfg()).await.is_err() {
@@ -89,6 +166,24 @@ async fn backup_and_restore_roundtrip() {
     let path = std::env::temp_dir().join("dbstudio_backup_it.sql");
     let path_str = path.to_string_lossy().to_string();
     let _ = std::fs::remove_file(&path);
+
+    std::fs::write(&path, b"old backup").unwrap();
+    let mut cancelled = TestSink::new();
+    let result = dump(
+        conn.clone(),
+        "damao-test",
+        &path_str,
+        &BackupOptions {
+            tables: Some(vec!["_bk_t".into()]),
+            ..Default::default()
+        },
+        Arc::new(AtomicBool::new(true)),
+        &mut cancelled,
+    )
+    .await;
+    assert!(result.is_err());
+    assert!(!cancelled.done);
+    assert_eq!(std::fs::read(&path).unwrap(), b"old backup");
 
     // ---- 备份 ----
     let mut sink = TestSink::new();
@@ -269,8 +364,12 @@ async fn restore_reports_error() {
         &mut sink2,
     )
     .await;
-    assert!(r2.is_ok(), "继续模式不应中断");
-    assert!(r2.unwrap() >= 2, "应执行成功的语句");
+    let message = r2.unwrap_err().to_string();
+    assert!(
+        message.contains("成功 2 条，失败 1 条，未执行 0 条"),
+        "{message}"
+    );
+    assert!(!sink2.done);
 
     let _ = std::fs::remove_file(&path);
     conn.close().await;

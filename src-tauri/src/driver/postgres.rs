@@ -368,6 +368,30 @@ impl Connection for PostgresConnection {
         Ok((cols, out))
     }
 
+    async fn write_atomic(&self, mut batch: super::atomic::WriteBatch) -> Result<u64> {
+        use super::atomic::{checked, commit_error, rolled_back};
+        // 独占 client，避免同一会话中其他标签的 SQL 进入此事务。
+        let (mut client, _) = connect_client(&self.cfg).await?;
+        let tx = client.transaction().await.map_err(pg_error)?;
+        let result: Result<u64> = async {
+            let mut total = 0;
+            while let Some((expected, sql)) = batch.next_write()? {
+                let n = tokio::time::timeout(QUERY_TIMEOUT, tx.execute(&sql, &[]))
+                    .await
+                    .map_err(|_| AppError::msg("事务写入超时"))?
+                    .map_err(pg_error)?;
+                total += checked(expected, n)?;
+            }
+            batch.check_count(total)?;
+            Ok(total)
+        }
+        .await;
+        match result {
+            Ok(n) => tx.commit().await.map(|_| n).map_err(commit_error),
+            Err(error) => Err(rolled_back(error, tx.rollback().await)),
+        }
+    }
+
     async fn exec(&self, sql: &str) -> Result<u64> {
         let token = self.client.cancel_token();
         match tokio::time::timeout(QUERY_TIMEOUT, self.client.execute(sql, &[])).await {
@@ -408,7 +432,7 @@ impl Connection for PostgresConnection {
                     false
                 }
             };
-        if rollback && !in_transaction {
+        if !in_transaction {
             return Ok(crate::driver::TxOutcome {
                 steps: Vec::new(),
                 in_transaction: false,
@@ -438,8 +462,12 @@ impl Connection for PostgresConnection {
                     elapsed_ms: started.elapsed().as_millis() as u64,
                 }),
             }
+            if steps.last().is_some_and(|step| !step.ok) {
+                break;
+            }
         }
 
+        let rollback = rollback || steps.iter().any(|step| !step.ok);
         let mut rolled_back = false;
         let mut commit_error = String::new();
         if in_transaction {

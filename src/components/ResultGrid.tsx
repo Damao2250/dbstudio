@@ -3,7 +3,7 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import { cellText } from '../lib/types';
 import type { CellValue, ColumnMeta } from '../lib/types';
 import { Icon } from './Icon';
-import { confirmDialog } from '../lib/ui';
+import { confirmDialog, toast } from '../lib/ui';
 import { copyText } from '../lib/clipboard';
 import { useApp } from '../store/app';
 import { useDialogKeys } from '../lib/useDialogKeys';
@@ -58,6 +58,7 @@ interface Props {
   version: number;
   editable?: boolean;
   onCommit?: (rowIdx: number, colIdx: number, text: string) => void;
+  onPasteCells?: (cells: { row: number; col: number; text: string }[]) => void;
   onDeleteRow?: (rowIdx: number) => void;
   onDeleteRows?: (rowIdxs: number[]) => void;
   /** additive=true 表示 Ctrl/Shift 点击，追加到多列排序 */
@@ -79,6 +80,7 @@ export function ResultGrid({
   version,
   editable,
   onCommit,
+  onPasteCells,
   onDeleteRow,
   onDeleteRows,
   onSort,
@@ -397,10 +399,10 @@ export function ResultGrid({
 
   /**
    * 粘贴：从 Excel / 其他表格复制的是 TSV，按行/列从当前光标位置填充。
-   * 每个单元格走 onCommit（和手动编辑一致，依赖主键生成 UPDATE）。
+   * 在这里解析可见列顺序，交给数据标签统一预览和提交。
    */
   const handlePaste = (e: React.ClipboardEvent<HTMLDivElement>) => {
-    if (!editable || !onCommit || !cursor || edit) return;
+    if (!editable || !onPasteCells || !cursor || edit) return;
     const text = e.clipboardData.getData('text/plain');
     if (!text) return;
     e.preventDefault();
@@ -408,6 +410,11 @@ export function ResultGrid({
     // 末尾空行（Excel 复制常见）去掉
     while (lines.length && lines[lines.length - 1] === '') lines.pop();
     if (!lines.length) return;
+    if (cursor.r + lines.length > rows.length || lines.some((line) => cursor.c + line.split('\t').length > cols.length)) {
+      toast('粘贴范围超出当前页或可见列，未写入任何数据', 'error');
+      return;
+    }
+    const changes: { row: number; col: number; text: string }[] = [];
     lines.forEach((line, dr) => {
       const cells = line.split('\t');
       cells.forEach((val, dc) => {
@@ -416,9 +423,10 @@ export function ResultGrid({
         if (r >= rows.length || c >= cols.length) return;
         const origCol = cols[c]?.i;
         if (origCol === undefined) return;
-        onCommit(r, origCol, val);
+        changes.push({ row: r, col: origCol, text: val });
       });
     });
+    if (changes.length) onPasteCells(changes);
   };
 
   return (

@@ -127,7 +127,11 @@ fn canonical(v: &CellValue) -> String {
 
 fn key_of(row: &[CellValue], idx: &[usize]) -> String {
     idx.iter()
-        .map(|i| canonical(row.get(*i).unwrap_or(&CellValue::Null)))
+        .map(|i| {
+            canonical(row.get(*i).unwrap_or(&CellValue::Null))
+                .replace('\\', "\\\\")
+                .replace('\u{1}', "\\1")
+        })
         .collect::<Vec<_>>()
         .join("\u{1}")
 }
@@ -165,7 +169,12 @@ async fn read_all(
 ) -> Result<(Vec<ColumnMeta>, Vec<Vec<CellValue>>)> {
     let d = conn.dialect();
     let sql = format!("SELECT * FROM {}", d.qualify(db, table));
-    let (cols, rows) = conn.query_rows(&sql, MAX_ROWS as u64).await?;
+    let (cols, rows) = conn.query_rows(&sql, MAX_ROWS as u64 + 1).await?;
+    if rows.len() > MAX_ROWS {
+        return Err(AppError::msg(format!(
+            "{db}.{table} 超过 {MAX_ROWS} 行，无法完整比对，已停止同步"
+        )));
+    }
     Ok((cols, rows))
 }
 
@@ -190,15 +199,7 @@ pub async fn plan(
     let src_names: Vec<String> = src_cols.iter().map(|c| c.name.clone()).collect();
     let tgt_names: Vec<String> = tgt_cols.iter().map(|c| c.name.clone()).collect();
 
-    let mut warnings = Vec::new();
-    if src_rows.len() >= MAX_ROWS {
-        warnings.push(format!("源表超过 {MAX_ROWS} 行，只比对了前 {MAX_ROWS} 行"));
-    }
-    if tgt_rows.len() >= MAX_ROWS {
-        warnings.push(format!(
-            "目标表超过 {MAX_ROWS} 行，只比对了前 {MAX_ROWS} 行"
-        ));
-    }
+    let warnings = Vec::new();
 
     // 公共列（按源表顺序）
     let common: Vec<String> = src_names
@@ -243,7 +244,11 @@ pub async fn plan(
     // 目标表建索引
     let mut tgt_map: HashMap<String, Vec<CellValue>> = HashMap::with_capacity(tgt_rows.len());
     for r in &tgt_rows {
-        tgt_map.insert(key_of(r, &key_tgt), r.clone());
+        if key_tgt.iter().any(|&i| matches!(r[i], CellValue::Null))
+            || tgt_map.insert(key_of(r, &key_tgt), r.clone()).is_some()
+        {
+            return Err(AppError::msg("目标表匹配键为空或重复，无法唯一定位记录"));
+        }
     }
 
     let mut inserts: Vec<Vec<CellValue>> = Vec::new();
@@ -253,7 +258,9 @@ pub async fn plan(
 
     for r in &src_rows {
         let k = key_of(r, &key_src);
-        seen.insert(k.clone());
+        if key_src.iter().any(|&i| matches!(r[i], CellValue::Null)) || !seen.insert(k.clone()) {
+            return Err(AppError::msg("源表匹配键为空或重复，无法唯一定位记录"));
+        }
         let src_proj: Vec<CellValue> = src_idx.iter().map(|i| r[*i].clone()).collect();
 
         match tgt_map.get(&k) {
@@ -528,6 +535,19 @@ mod tests {
             raw: vec![0xde, 0xad],
         };
         assert_eq!(canonical(&v), "DEAD");
+    }
+
+    #[test]
+    fn composite_keys_escape_embedded_separators() {
+        let a = [
+            CellValue::Text("a\u{1}b".into()),
+            CellValue::Text("c".into()),
+        ];
+        let b = [
+            CellValue::Text("a".into()),
+            CellValue::Text("b\u{1}c".into()),
+        ];
+        assert_ne!(key_of(&a, &[0, 1]), key_of(&b, &[0, 1]));
     }
 
     #[test]

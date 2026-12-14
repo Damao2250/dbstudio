@@ -157,6 +157,7 @@ pub fn run() {
             commands::row_insert,
             commands::row_update,
             commands::row_delete,
+            commands::row_batch,
             commands::table_preview_create,
             commands::table_preview_alter,
             commands::table_drop,

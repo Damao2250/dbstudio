@@ -290,6 +290,16 @@ impl super::Connection for SnowflakeConnection {
         Ok((cols, rows))
     }
 
+    async fn exec_row(&self, sql: &str) -> Result<u64> {
+        // 单条 INSERT / UPDATE / DELETE 的首列是实际行数，不能重发已执行的 DML。
+        let (_, rows) = self.run(sql).await?;
+        rows.first()
+            .and_then(|row| row.first())
+            .and_then(CellValue::as_text)
+            .and_then(|n| n.parse().ok())
+            .ok_or_else(|| AppError::msg("语句已执行，无法读取影响行数，请刷新核对后再操作"))
+    }
+
     async fn exec(&self, sql: &str) -> Result<u64> {
         self.exec_api(sql).await?;
         Ok(0)

@@ -144,7 +144,8 @@ pub async fn dump(
     sink: &mut dyn BackupSink,
 ) -> Result<(u64, u64)> {
     let p = Path::new(path);
-    let file = File::create(p).map_err(|e| AppError::msg(format!("创建备份文件失败：{e}")))?;
+    let tmp = tempfile::NamedTempFile::new_in(p.parent().unwrap_or(Path::new(".")))?;
+    let file = tmp.reopen()?;
     let bw = BufWriter::new(file);
     let mut out = if opts.compress {
         Out::Gzip(GzEncoder::new(bw, Compression::default()))
@@ -190,6 +191,9 @@ pub async fn dump(
         .collect();
     if let Some(only) = &opts.tables {
         tables.retain(|t| only.iter().any(|o| o == t));
+        if only.is_empty() || only.iter().any(|name| !tables.contains(name)) {
+            return Err(AppError::msg("未选中表或指定备份表不存在"));
+        }
     }
     tables.sort();
     sink.log(&format!("共 {} 张表", tables.len()));
@@ -198,8 +202,7 @@ pub async fn dump(
 
     for table in &tables {
         if cancel.load(Ordering::Relaxed) {
-            sink.log("已取消");
-            break;
+            return Err(AppError::msg("备份已取消"));
         }
 
         // Redis：table_ddl 已经包含 DEL + 重建命令，直接写入，不走 SQL INSERT。
@@ -213,8 +216,8 @@ pub async fn dump(
                         ddl.trim_end()
                     )?;
                 }
-                Ok(_) => {}
-                Err(e) => sink.log(&format!("{table}: 读取失败（{e}）")),
+                Ok(_) => return Err(AppError::msg(format!("{table}: 无可用备份内容"))),
+                Err(e) => return Err(AppError::msg(format!("{table}: 读取失败（{e}）"))),
             }
             continue;
         }
@@ -231,8 +234,8 @@ pub async fn dump(
                     writeln!(out, "DROP TABLE IF EXISTS {};", d.quote(table))?;
                     writeln!(out, "{};\n", ddl.trim_end_matches(';'))?;
                 }
-                Ok(_) => sink.log(&format!("{table}: 无可用 DDL，跳过结构")),
-                Err(e) => sink.log(&format!("{table}: 读取 DDL 失败（{e}）")),
+                Ok(_) => return Err(AppError::msg(format!("{table}: 无可用 DDL"))),
+                Err(e) => return Err(AppError::msg(format!("{table}: 读取 DDL 失败（{e}）"))),
             }
         }
 
@@ -257,10 +260,19 @@ pub async fn dump(
         DbKind::Dm => {}
         DbKind::Postgres | DbKind::Gauss => {}
     }
-    out.flush()?;
-    drop(out);
-
-    let bytes = std::fs::metadata(p).map(|m| m.len()).unwrap_or(0);
+    let mut writer = match out {
+        Out::Plain(w) => w,
+        Out::Gzip(gz) => gz.finish()?,
+    };
+    writer.flush()?;
+    writer.get_ref().sync_all()?;
+    let bytes = writer.get_ref().metadata()?.len();
+    drop(writer);
+    if cancel.load(Ordering::Relaxed) {
+        return Err(AppError::msg("备份已取消"));
+    }
+    tmp.persist(p)
+        .map_err(|e| AppError::msg(format!("发布备份失败：{e}")))?;
     sink.finished(total_rows, bytes, path);
     Ok((total_rows, bytes))
 }
@@ -391,6 +403,9 @@ pub async fn restore(
     cancel: Arc<AtomicBool>,
     sink: &mut dyn BackupSink,
 ) -> Result<u64> {
+    if cancel.load(Ordering::Relaxed) {
+        return Err(AppError::msg("还原已取消，未执行任何语句"));
+    }
     let p = Path::new(path);
     let mut raw = Vec::new();
     File::open(p)
@@ -406,18 +421,19 @@ pub async fn restore(
             .map_err(|e| AppError::msg(format!("解压失败：{e}")))?;
         s
     } else {
-        String::from_utf8_lossy(&raw).to_string()
+        String::from_utf8(raw).map_err(|_| AppError::msg("备份文件不是有效的 UTF-8，已停止还原"))?
     };
 
-    let statements = conn.dialect().split_statements(&script);
+    let statements = conn
+        .dialect()
+        .split_statements(script.trim_start_matches('\u{feff}'));
     sink.log(&format!("共 {} 条语句", statements.len()));
 
     // 过滤掉空语句，但保留原始序号用于报错定位
     let mut indexed: Vec<(usize, String)> = Vec::new();
     for (i, stmt) in statements.iter().enumerate() {
         if cancel.load(Ordering::Relaxed) {
-            sink.log("已取消");
-            break;
+            return Err(AppError::msg("还原已取消，未执行任何语句"));
         }
         if crate::driver::sql_split::has_sql(stmt) {
             indexed.push((i, stmt.trim().to_string()));
@@ -427,11 +443,15 @@ pub async fn restore(
     // 必须整批交给 exec_script：脚本里的 `USE db` 只对同一个物理连接有效，
     // 逐条 exec 每次从池里拿新连接，USE 等于没执行（CREATE TABLE 报 1046）。
     let stmts: Vec<String> = indexed.iter().map(|(_, s)| s.clone()).collect();
-    let results = conn.exec_script(&stmts).await;
+    let results = conn
+        .run_script(&stmts, opts.continue_on_error, &cancel)
+        .await;
+    let attempted = results.len();
+    let mut failed = 0usize;
 
     let mut done = 0u64;
     for ((i, stmt), r) in indexed.iter().zip(results) {
-        match r {
+        match r.result {
             Ok(_) => {
                 done += 1;
                 if done.is_multiple_of(100) {
@@ -439,7 +459,12 @@ pub async fn restore(
                 }
             }
             Err(e) => {
-                let msg = format!("第 {} 条语句失败：{e}\n{}", i + 1, truncate(stmt, 200));
+                failed += 1;
+                let msg = format!(
+                    "第 {} 条语句失败（此前成功 {done} 条）：{e}\n{}",
+                    i + 1,
+                    truncate(stmt, 200)
+                );
                 if opts.continue_on_error {
                     sink.log(&format!("⚠ {msg}"));
                 } else {
@@ -450,6 +475,19 @@ pub async fn restore(
         }
     }
 
+    if attempted < stmts.len() || failed > 0 || cancel.load(Ordering::Relaxed) {
+        let reason = if cancel.load(Ordering::Relaxed) {
+            "已取消"
+        } else {
+            "未完整成功"
+        };
+        let msg = format!(
+            "还原{reason}：成功 {done} 条，失败 {failed} 条，未执行 {} 条",
+            stmts.len() - attempted
+        );
+        sink.failed(&msg);
+        return Err(AppError::msg(msg));
+    }
     sink.finished(done, 0, path);
     Ok(done)
 }

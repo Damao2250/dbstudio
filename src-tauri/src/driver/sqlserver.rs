@@ -303,7 +303,7 @@ impl Connection for SqlServerConnection {
         .await
         .map(|r| r.is_ok())
         .unwrap_or(false);
-        if rollback && !in_transaction {
+        if !in_transaction {
             return Ok(crate::driver::TxOutcome {
                 steps: Vec::new(),
                 in_transaction: false,
@@ -346,8 +346,12 @@ impl Connection for SqlServerConnection {
                     elapsed_ms: started.elapsed().as_millis() as u64,
                 }),
             }
+            if steps.last().is_some_and(|step| !step.ok) {
+                break;
+            }
         }
 
+        let rollback = rollback || steps.iter().any(|step| !step.ok);
         let mut rolled_back = false;
         let mut commit_error = String::new();
         if in_transaction {

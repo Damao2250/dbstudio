@@ -5,6 +5,7 @@
 //!   因此可以在 `&self` 上并发发起查询，避免 Mutex 跨 await 的麻烦。
 //! - 所有 SQL 生成走 `Dialect`，业务层只描述意图。
 
+pub mod atomic;
 pub mod dialect;
 pub mod dm;
 pub mod mongo;
@@ -203,8 +204,8 @@ pub struct ColumnMeta {
 #[serde(tag = "t", content = "v")]
 pub enum CellValue {
     Null,
-    Int(i64),
-    UInt(u64),
+    Int(#[serde(with = "wire_integer")] i64),
+    UInt(#[serde(with = "wire_integer")] u64),
     Float(f64),
     Text(String),
     Bytes {
@@ -217,6 +218,44 @@ pub enum CellValue {
     },
     Date(String),
     Time(String),
+}
+
+// WebView 的 JSON.parse 不能精确表示完整的 64 位整数范围。
+mod wire_integer {
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+    const SAFE: i128 = (1_i128 << 53) - 1;
+
+    pub fn serialize<T: Copy + Into<i128> + Serialize, S: Serializer>(
+        v: &T,
+        ser: S,
+    ) -> Result<S::Ok, S::Error> {
+        let n: i128 = (*v).into();
+        if (-SAFE..=SAFE).contains(&n) {
+            v.serialize(ser)
+        } else {
+            ser.serialize_str(&n.to_string())
+        }
+    }
+
+    pub fn deserialize<'de, T, D>(de: D) -> Result<T, D::Error>
+    where
+        D: Deserializer<'de>,
+        T: TryFrom<i128>,
+    {
+        #[derive(Deserialize)]
+        #[serde(untagged)]
+        enum Wire {
+            Signed(i64),
+            Unsigned(u64),
+            Decimal(String),
+        }
+        let value = match Wire::deserialize(de)? {
+            Wire::Signed(i) => i128::from(i),
+            Wire::Unsigned(i) => i128::from(i),
+            Wire::Decimal(s) => s.parse::<i128>().map_err(serde::de::Error::custom)?,
+        };
+        T::try_from(value).map_err(|_| serde::de::Error::custom("整数超出字段范围"))
+    }
 }
 
 impl CellValue {
@@ -369,6 +408,25 @@ pub struct TxOutcome {
     pub commit_error: String,
 }
 
+pub struct ScriptStep {
+    pub started_ms: i64,
+    pub elapsed_ms: u64,
+    pub result: Result<u64>,
+}
+
+impl ScriptStep {
+    pub async fn run(f: impl std::future::Future<Output = Result<u64>>) -> Self {
+        let started_ms = chrono::Utc::now().timestamp_millis();
+        let start = std::time::Instant::now();
+        let result = f.await;
+        Self {
+            started_ms,
+            elapsed_ms: start.elapsed().as_millis() as u64,
+            result,
+        }
+    }
+}
+
 #[async_trait]
 pub trait Connection: Send + Sync {
     fn kind(&self) -> DbKind;
@@ -412,6 +470,18 @@ pub trait Connection: Send + Sync {
     /// 执行不关心结果的语句（DDL / DML），返回影响行数
     async fn exec(&self, sql: &str) -> Result<u64>;
 
+    /// 批量写入必须整体提交，不能降级为逐条自动提交。
+    async fn write_atomic(&self, _batch: atomic::WriteBatch) -> Result<u64> {
+        Err(crate::error::AppError::msg(
+            "当前驱动不支持事务批量写入，未修改目标数据",
+        ))
+    }
+
+    /// 单条网格 DML 必须返回实际影响行数。
+    async fn exec_row(&self, sql: &str) -> Result<u64> {
+        self.exec(sql).await
+    }
+
     /// 在**同一个物理连接**上顺序执行多条语句，不包事务。
     ///
     /// 为什么需要：`exec` 每次都从连接池取连接，所以脚本里的 `USE db`
@@ -420,9 +490,31 @@ pub trait Connection: Send + Sync {
     ///
     /// 默认实现退回逐条 `exec`（无同连接保证），各驱动应覆盖。
     async fn exec_script(&self, stmts: &[String]) -> Vec<Result<u64>> {
+        self.run_script(stmts, true, &std::sync::atomic::AtomicBool::new(false))
+            .await
+            .into_iter()
+            .map(|step| step.result)
+            .collect()
+    }
+
+    /// 只返回已尝试的语句。取消和遇错停止在下一条提交前生效。
+    async fn run_script(
+        &self,
+        stmts: &[String],
+        continue_on_error: bool,
+        cancel: &std::sync::atomic::AtomicBool,
+    ) -> Vec<ScriptStep> {
         let mut out = Vec::with_capacity(stmts.len());
         for s in stmts {
-            out.push(self.exec(s).await);
+            if cancel.load(std::sync::atomic::Ordering::Relaxed) {
+                break;
+            }
+            let step = ScriptStep::run(self.exec(s)).await;
+            let stop = !continue_on_error && step.result.is_err();
+            out.push(step);
+            if stop {
+                break;
+            }
         }
         out
     }
@@ -436,6 +528,11 @@ pub trait Connection: Send + Sync {
     ///
     /// 默认实现退回逐条 `query_rows`（无事务保证），各驱动应覆盖。
     async fn run_in_transaction(&self, stmts: &[String], rollback: bool) -> Result<TxOutcome> {
+        if rollback {
+            return Err(crate::error::AppError::msg(
+                "当前驱动无法保证回滚，未执行任何语句",
+            ));
+        }
         let mut steps = Vec::with_capacity(stmts.len());
         for sql in stmts {
             let started = std::time::Instant::now();
@@ -459,7 +556,6 @@ pub trait Connection: Send + Sync {
             }
         }
         // 默认实现没有事务保证，必须如实报告
-        let _ = rollback;
         Ok(TxOutcome {
             steps,
             in_transaction: false,
@@ -651,6 +747,22 @@ impl PageSink for CollectSink {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn integer_wire_roundtrip() {
+        for value in [
+            CellValue::Int(i64::MIN),
+            CellValue::Int(i64::MAX),
+            CellValue::UInt(u64::MAX),
+        ] {
+            let json = serde_json::to_value(&value).unwrap();
+            assert_eq!(json["v"].as_str(), value.as_text().as_deref());
+            let restored: CellValue = serde_json::from_value(json).unwrap();
+            assert_eq!(restored.as_text(), value.as_text());
+        }
+        assert_eq!(serde_json::to_value(CellValue::Int(42)).unwrap()["v"], 42);
+        assert!(serde_json::from_str::<CellValue>(r#"{"t":"UInt","v":"-1"}"#).is_err());
+    }
 
     #[test]
     fn capabilities_match_reality() {

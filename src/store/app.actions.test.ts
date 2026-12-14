@@ -111,6 +111,7 @@ function reset() {
     rowInsert: async () => ({ affected: 1, sql: 'INSERT' }),
     rowUpdate: async () => ({ affected: 1, sql: 'UPDATE' }),
     rowDelete: async () => ({ affected: 1, sql: 'DELETE' }),
+    rowBatch: async () => 2,
     exportQuery: async () => 42,
     explainSql: async () => ({ rows: [], warnings: [], sql: '', analyze: false }),
     queryExecute: async () => ({ rows: 0, affected: 0, truncated: false }),
@@ -399,7 +400,81 @@ describe('打开各类标签', () => {
   });
 });
 
+describe('大表分页', () => {
+  it('翻页及排序保留已知总数，筛选后重新计数', async () => {
+    const tab = mkDataTab();
+    tab.data!.total = 1_000_000;
+    useApp.setState({ tabs: [tab] });
+    impls.dataPage = async (args: unknown) => ({
+      columns: COLUMNS, rows: ROWS, sql: 'SELECT 1',
+      total: (args as { withTotal: boolean }).withTotal ? 2 : null,
+    });
+    await useApp.getState().loadData('t1', { offset: 200 });
+    expect(useApp.getState().tabs[0].data!.total).toBe(1_000_000);
+    await useApp.getState().loadData('t1', { orderBy: 'id DESC' });
+    expect(useApp.getState().tabs[0].data!.total).toBe(1_000_000);
+    await useApp.getState().loadData('t1', { filter: 'id < 3', offset: 0 });
+    expect(useApp.getState().tabs[0].data!.total).toBe(2);
+  });
+});
+
 describe('行编辑', () => {
+  it('保留大整数主键和编辑前字段值', async () => {
+    const tab = mkDataTab();
+    const key: CellValue = { t: 'UInt', v: '18446744073709551615' };
+    tab.data!.rows = [[key, { t: 'Text', v: 'before' }]];
+    useApp.setState({ tabs: [tab] });
+    await useApp.getState().updateCell('t1', 0, 1, 'new');
+    const call = calls.find((c) => c.name === 'rowUpdate')!;
+    expect(call.args[4]).toEqual([['id', key]]);
+    expect(call.args[5]).toEqual([['name', { t: 'Text', v: 'before' }]]);
+  });
+
+  it('批量删除预检全部记录，空主键不会产生部分写入', async () => {
+    const tab = mkDataTab();
+    tab.data!.rows = [ROWS[0], [{ t: 'Null' }, ROWS[1][1]]];
+    useApp.setState({ tabs: [tab] });
+    await useApp.getState().deleteRows('t1', [0, 1]);
+    expect(calls.some((c) => c.name === 'rowDelete')).toBe(false);
+    expect(calls.some((c) => c.name === 'rowBatch')).toBe(false);
+    expect(useApp.getState().tabs[0].error).toContain('主键');
+  });
+
+  it('粘贴前显示原值，取消后不写入', async () => {
+    useApp.setState({ tabs: [mkDataTab()] });
+    const done = useApp.getState().pasteCells('t1', [{ row: 0, col: 1, text: 'new' }]);
+    expect(useUi.getState().confirmReq?.message).toContain('"a" → "new"');
+    useUi.getState().resolveConfirm(false);
+    await done;
+    expect(calls.some((c) => c.name === 'rowUpdate' || c.name === 'rowBatch')).toBe(false);
+  });
+
+  it('粘贴预览时翻页，不能按旧行号写入', async () => {
+    useApp.setState({ tabs: [mkDataTab()] });
+    const done = useApp.getState().pasteCells('t1', [{ row: 0, col: 1, text: 'new' }]);
+    await useApp.getState().loadData('t1', { offset: 10 });
+    useUi.getState().resolveConfirm(true);
+    await done;
+    expect(calls.some((c) => c.name === 'rowUpdate' || c.name === 'rowBatch')).toBe(false);
+    expect(useApp.getState().tabs[0].error).toContain('已变化');
+  });
+
+  it('粘贴用一个事务提交，冲突刷新并显示回滚状态', async () => {
+    useApp.setState({ tabs: [mkDataTab()] });
+    impls.rowBatch = async () => { throw new Error('事务已回滚：冲突'); };
+    const done = useApp.getState().pasteCells('t1', [
+      { row: 0, col: 1, text: 'x' }, { row: 1, col: 1, text: 'y' },
+    ]);
+    useUi.getState().resolveConfirm(true);
+    await done;
+    const batches = calls.filter((c) => c.name === 'rowBatch');
+    expect(batches).toHaveLength(1);
+    expect(batches[0].args[3]).toHaveLength(2);
+    expect(calls.some((c) => c.name === 'rowUpdate')).toBe(false);
+    expect(useApp.getState().tabs[0].error).toContain('事务已回滚');
+    expect(calls.filter((c) => c.name === 'dataPage')).toHaveLength(1);
+  });
+
   it('updateCell 发 UPDATE 并重新加载', async () => {
     useApp.setState({ tabs: [mkDataTab()], activeTabId: 't1' });
     await useApp.getState().updateCell('t1', 0, 1, 'new');
@@ -458,26 +533,24 @@ describe('行编辑', () => {
 
   it('deleteRows 批量删除', async () => {
     useApp.setState({ tabs: [mkDataTab()], activeTabId: 't1' });
-    await useApp.getState().deleteRows('t1', [0, 1]);
-    const deletes = calls.filter((c) => c.name === 'rowDelete');
-    expect(deletes).toHaveLength(2);
-    expect(deletes[0].args[3]).toEqual([['id', { t: 'Int', v: 1 }]]);
-    expect(deletes[1].args[3]).toEqual([['id', { t: 'Int', v: 2 }]]);
+    await useApp.getState().deleteRows('t1', [0, 1, 0]);
+    const batches = calls.filter((c) => c.name === 'rowBatch');
+    expect(batches).toHaveLength(1);
+    expect(batches[0].args[3]).toEqual([
+      { op: 'delete', pk: [['id', { t: 'Int', v: 1 }]] },
+      { op: 'delete', pk: [['id', { t: 'Int', v: 2 }]] },
+    ]);
+    expect(calls.some((c) => c.name === 'rowDelete')).toBe(false);
   });
 
-  it('deleteRows 中途失败时重新加载（避免界面显示已删的行）', async () => {
-    let n = 0;
-    impls.rowDelete = async () => {
-      n += 1;
-      if (n === 2) throw new Error('第二行失败');
-      return { affected: 1, sql: 'DELETE' };
-    };
+  it('deleteRows 失败时重新加载并显示事务结果', async () => {
+    impls.rowBatch = async () => { throw new Error('事务已回滚：第二行失败'); };
     useApp.setState({ tabs: [mkDataTab()], activeTabId: 't1' });
     const before = calls.filter((c) => c.name === 'dataPage').length;
     await useApp.getState().deleteRows('t1', [0, 1]);
     const after = calls.filter((c) => c.name === 'dataPage').length;
     expect(after).toBeGreaterThan(before);
-    expect(useApp.getState().tabs[0].error).toContain('已删除 1 行后失败');
+    expect(useApp.getState().tabs[0].error).toContain('事务已回滚：第二行失败');
   });
 
   it('insertRow 过滤空值并发 INSERT', async () => {
@@ -586,6 +659,15 @@ describe('schema 缓存', () => {
 });
 
 describe('runTab 查询参数', () => {
+  it('参数扫描期间重复提交只执行一次，普通查询不刷新表', async () => {
+    useApp.setState({ tabs: [mkQueryTab({ db: 'test' })], activeTabId: 'q1' });
+    const run = () => useApp.getState().runTab('q1', 'SELECT 1;');
+    await Promise.all([run(), run()]);
+    expect(calls.filter((c) => c.name === 'queryExecute')).toHaveLength(1);
+    expect(calls.some((c) => c.name === 'metaTables')).toBe(false);
+    await useApp.getState().runTab('q1', 'SELECT 1; CREATE TABLE t(id int)');
+    expect(calls.some((c) => c.name === 'metaTables')).toBe(true);
+  });
   it('没有参数时直接执行，不弹框', async () => {
     impls.queryParamsScan = async () => [];
     impls.queryExecute = async () => ({ rows: 0, affected: 0, truncated: false });
@@ -627,6 +709,7 @@ describe('runTab 查询参数', () => {
     await vi.waitFor(() => expect(useUi.getState().queryParamsReq).toBeTruthy());
     useUi.getState().resolveQueryParams(null);
     await p;
+    expect(useApp.getState().tabs[0]).toMatchObject({ running: false, queryId: null });
 
     expect(calls.some((c) => c.name === 'queryExecute')).toBe(false);
   });

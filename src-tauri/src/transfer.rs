@@ -1,18 +1,17 @@
 //! 数据传输引擎：把源查询结果批量写入目标表。
 //!
 //! 设计要点：
-//! - **流式**：源端用 `execute` 的 PageSink 把分页结果推到一个无界 channel，
-//!   消费端边收边攒批，内存只占一个批次。
+//! 源端先分批生成临时 SQL，读取完整且校验通过后再写入目标。
 //! - **批量 INSERT**：每 `batch_size` 行合成一条多值 INSERT，减少往返。
 //! - **可取消**：外部 `AtomicBool`，每批检查一次。
 //! - **冲突策略**：追加 / 清空后追加 / 忽略冲突（方言各自实现）。
 
+use std::io::{BufRead, BufReader, BufWriter, Seek, Write};
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 use serde::{Deserialize, Serialize};
-use tokio::sync::mpsc;
 
 use crate::driver::{CellValue, ColumnMeta, Connection, DbKind, PageSink};
 use crate::error::{AppError, Result};
@@ -78,21 +77,63 @@ pub trait TransferSink: Send {
 
 // ---------------------------------------------------------------- 引擎
 
-/// 把源端分页结果转发到 channel 的 sink
-struct ChannelPageSink {
-    tx: mpsc::UnboundedSender<Vec<Vec<CellValue>>>,
-    columns: Arc<Mutex<Vec<ColumnMeta>>>,
+struct Stage<'a> {
+    spec: &'a TransferSpec,
+    dialect: &'static dyn crate::driver::dialect::Dialect,
+    targets: Vec<String>,
+    columns: Option<Vec<ColumnMeta>>,
+    map: Vec<usize>,
+    file: BufWriter<std::fs::File>,
+    rows: u64,
+    error: Option<AppError>,
+    cancel: &'a AtomicBool,
 }
 
-impl PageSink for ChannelPageSink {
-    fn started(&mut self, _q: &str, _i: usize, _sql: &str, columns: &[ColumnMeta]) {
-        *self.columns.lock().unwrap() = columns.to_vec();
+impl PageSink for Stage<'_> {
+    fn started(&mut self, _: &str, _: usize, _: &str, cols: &[ColumnMeta]) {
+        if self.columns.is_some() || cols.is_empty() {
+            self.failed("传输需要一个有列的结果集");
+            return;
+        }
+        self.columns = Some(cols.to_vec());
+        match build_index_map(cols, &self.spec.columns) {
+            Ok(map) => self.map = map,
+            Err(e) => self.error = Some(e),
+        }
     }
-    fn page(&mut self, _i: usize, rows: Vec<Vec<CellValue>>) {
-        let _ = self.tx.send(rows);
+    fn page(&mut self, _: usize, rows: Vec<Vec<CellValue>>) {
+        for chunk in rows.chunks(self.spec.batch_size.clamp(1, 5000)) {
+            if self.error.is_some() || self.cancel.load(Ordering::Relaxed) {
+                return;
+            }
+            if self.map.is_empty() || chunk.iter().any(|r| self.map.iter().any(|&i| i >= r.len())) {
+                self.failed("源数据与映射列不匹配");
+                return;
+            }
+            let batch: Vec<Vec<_>> = chunk
+                .iter()
+                .map(|r| self.map.iter().map(|&i| r[i].clone()).collect())
+                .collect();
+            let sql = build_insert(self.dialect, self.spec, &self.targets, &batch);
+            if let Err(e) = serde_json::to_writer(&mut self.file, &(batch.len(), sql)) {
+                self.failed(&e.to_string());
+                return;
+            }
+            if let Err(e) = writeln!(self.file) {
+                self.failed(&e.to_string());
+                return;
+            }
+            self.rows += batch.len() as u64;
+        }
     }
-    fn finished(&mut self, _i: usize, _s: &crate::driver::ExecSummary) {}
-    fn failed(&mut self, _m: &str) {}
+    fn finished(&mut self, _: usize, summary: &crate::driver::ExecSummary) {
+        if summary.truncated {
+            self.failed("源结果已截断");
+        }
+    }
+    fn failed(&mut self, msg: &str) {
+        self.error = Some(AppError::msg(msg));
+    }
 }
 
 pub async fn run(
@@ -103,133 +144,108 @@ pub async fn run(
     sink: &mut dyn TransferSink,
 ) -> Result<u64> {
     let t0 = Instant::now();
-    let batch_size = spec.batch_size.clamp(1, 5000);
-    let page_size = spec.page_size.clamp(1, 10_000);
-
-    // 1. 清空目标表
-    if spec.mode == TransferMode::Truncate {
-        let sql = target
-            .dialect()
-            .truncate_table(&spec.target_db, &spec.target_table);
-        sink.log(&format!("清空目标表：{sql}"));
-        target.exec(&sql).await?;
+    if cancel.load(Ordering::Relaxed) {
+        sink.log("已取消");
+        return Ok(0);
     }
-
-    // 目标列先校验，避免源端任务已经启动后才发现没选列
-    let target_cols: Vec<String> = spec
+    let targets: Vec<_> = spec
         .columns
         .iter()
         .filter(|c| !c.target.is_empty())
         .map(|c| c.target.clone())
         .collect();
-    if target_cols.is_empty() {
+    if targets.is_empty() {
         return Err(AppError::msg("没有选择任何目标列"));
     }
-
-    // 2. 启动源端流式读取
-    let (tx, mut rx) = mpsc::unbounded_channel::<Vec<Vec<CellValue>>>();
-    let columns = Arc::new(Mutex::new(Vec::<ColumnMeta>::new()));
-    let page_sink = ChannelPageSink {
-        tx,
-        columns: columns.clone(),
+    let mut unique = std::collections::HashSet::new();
+    if targets.iter().any(|name| !unique.insert(name)) {
+        return Err(AppError::msg("目标列重复"));
+    }
+    let d = target.dialect();
+    if spec.mode == TransferMode::Truncate {
+        let cols = target
+            .list_columns(&spec.target_db, &spec.target_table)
+            .await?;
+        if targets
+            .iter()
+            .any(|name| !cols.iter().any(|c| &c.name == name))
+        {
+            return Err(AppError::msg("目标列不存在"));
+        }
+    }
+    let mut stage = Stage {
+        spec,
+        dialect: d,
+        targets,
+        columns: None,
+        map: vec![],
+        file: BufWriter::new(tempfile::tempfile()?),
+        rows: 0,
+        error: None,
+        cancel: &cancel,
     };
-    let qid = uuid::Uuid::new_v4().to_string();
-    let exec_qid = qid.clone();
-    let src_sql = spec.source_sql.clone();
-    let src = source.clone();
-    let exec_task = tokio::spawn(async move {
-        let mut s = page_sink;
-        src.execute(&exec_qid, &src_sql, None, page_size, u64::MAX, &mut s)
-            .await
-    });
-
-    // 3. 消费并批量写入
-
-    let mut total = 0u64;
-    let mut batch: Vec<Vec<CellValue>> = Vec::with_capacity(batch_size);
-    let mut index_map: Option<Vec<usize>> = None;
-    let mut announced = false;
-
-    while let Some(page) = rx.recv().await {
-        if cancel.load(Ordering::Relaxed) {
-            let _ = source.cancel(&qid).await;
+    let id = uuid::Uuid::new_v4().to_string();
+    let summary = tokio::select! {
+        result = source.execute(&id, &spec.source_sql, None, spec.page_size.clamp(1, 10000), u64::MAX, &mut stage) => result?,
+        _ = async {
+            while !cancel.load(Ordering::Relaxed) {
+                tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+            }
+        } => {
+            let _ = source.cancel(&id).await;
             sink.log("已取消");
-            break;
+            return Ok(0);
         }
-
-        // 首次收到数据时确定列映射
-        if index_map.is_none() {
-            let cols = columns.lock().unwrap().clone();
-            let map = match build_index_map(&cols, &spec.columns) {
-                Ok(m) => m,
-                Err(e) => {
-                    let _ = source.cancel(&qid).await;
-                    exec_task.abort();
-                    return Err(e);
-                }
-            };
-            sink.started(&cols, &target_cols);
-            announced = true;
-            index_map = Some(map);
-        }
-        let map = index_map.as_ref().unwrap();
-
-        for row in page {
-            let projected: Vec<CellValue> = map
-                .iter()
-                .map(|&i| row.get(i).cloned().unwrap_or(CellValue::Null))
-                .collect();
-            batch.push(projected);
-            if batch.len() >= batch_size {
-                let n = match flush(&target, spec, &target_cols, &batch).await {
-                    Ok(n) => n,
-                    Err(e) => {
-                        let _ = source.cancel(&qid).await;
-                        exec_task.abort();
-                        return Err(e);
-                    }
-                };
-                total += n;
-                batch.clear();
-                sink.progress(total, t0.elapsed().as_millis() as u64);
-            }
-        }
+    };
+    if let Some(e) = stage.error {
+        return Err(e);
     }
-
-    if !batch.is_empty() {
-        let n = match flush(&target, spec, &target_cols, &batch).await {
-            Ok(n) => n,
-            Err(e) => {
-                let _ = source.cancel(&qid).await;
-                exec_task.abort();
-                return Err(e);
-            }
+    if summary.truncated || summary.rows != stage.rows {
+        return Err(AppError::msg("源结果不完整，已停止传输"));
+    }
+    let cols = stage.columns.ok_or_else(|| AppError::msg("没有源结果集"))?;
+    stage.file.rewind()?;
+    let file = stage.file.into_inner().map_err(|e| e.into_error())?;
+    file.sync_all()?;
+    let reader = BufReader::new(file);
+    sink.started(&cols, &stage.targets);
+    if cancel.load(Ordering::Relaxed) {
+        sink.log("已取消");
+        return Ok(0);
+    }
+    if spec.mode == TransferMode::Truncate {
+        let writes = reader.lines().map(|line| {
+            serde_json::from_str::<(u64, String)>(&line?).map_err(|e| AppError::msg(e.to_string()))
+        });
+        let batch = crate::driver::atomic::WriteBatch {
+            database: spec.target_db.clone(),
+            table: spec.target_table.clone(),
+            // MySQL TRUNCATE 会隐式提交，不能用于可回滚覆盖。
+            clear: Some(format!(
+                "DELETE FROM {}",
+                d.qualify(&spec.target_db, &spec.target_table)
+            )),
+            writes: Box::new(writes),
+            expected: stage.rows,
+            cancel,
         };
-        total += n;
+        sink.log("正在事务中替换目标数据");
+        let count = target.write_atomic(batch).await?;
+        sink.finished(count, t0.elapsed().as_millis() as u64);
+        return Ok(count);
     }
-
-    // 4. 收尾：检查源端是否报错
-    match exec_task.await {
-        Ok(Ok(_)) => {}
-        Ok(Err(e)) => {
-            sink.failed(&e.to_string());
-            return Err(e);
+    let mut total = 0;
+    for line in reader.lines() {
+        if cancel.load(Ordering::Relaxed) {
+            return Err(AppError::msg(format!("已取消，已写入 {total} 行")));
         }
-        Err(e) => {
-            let msg = format!("源端任务异常：{e}");
-            sink.failed(&msg);
-            return Err(AppError::msg(msg));
-        }
+        let (rows, sql): (u64, String) =
+            serde_json::from_str(&line?).map_err(|e| AppError::msg(e.to_string()))?;
+        let n = target.exec(&sql).await?;
+        total += if n == 0 { rows } else { n };
+        sink.progress(total, t0.elapsed().as_millis() as u64);
     }
-
-    if !announced {
-        // 源表为空：仍然回报一次 started，便于前端展示列
-        let cols = columns.lock().unwrap().clone();
-        sink.started(&cols, &target_cols);
-    }
-
-    let elapsed = t0.elapsed().as_millis() as u64;
-    sink.finished(total, elapsed);
+    sink.finished(total, t0.elapsed().as_millis() as u64);
     Ok(total)
 }
 
@@ -247,25 +263,6 @@ fn build_index_map(cols: &[ColumnMeta], maps: &[ColumnMap]) -> Result<Vec<usize>
         out.push(idx);
     }
     Ok(out)
-}
-
-/// 一批行合成一条多值 INSERT 并执行
-async fn flush(
-    target: &Arc<dyn Connection>,
-    spec: &TransferSpec,
-    target_cols: &[String],
-    rows: &[Vec<CellValue>],
-) -> Result<u64> {
-    if rows.is_empty() {
-        return Ok(0);
-    }
-    let sql = build_insert(target.dialect(), spec, target_cols, rows);
-    let affected = target.exec(&sql).await?;
-    Ok(if affected == 0 {
-        rows.len() as u64
-    } else {
-        affected
-    })
 }
 
 fn build_insert(

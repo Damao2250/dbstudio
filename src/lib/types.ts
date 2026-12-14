@@ -151,8 +151,8 @@ export interface ColumnMeta {
 
 export type CellValue =
   | { t: 'Null' }
-  | { t: 'Int'; v: number }
-  | { t: 'UInt'; v: number }
+  | { t: 'Int'; v: number | string }
+  | { t: 'UInt'; v: number | string }
   | { t: 'Float'; v: number }
   | { t: 'Text'; v: string }
   | { t: 'Bytes'; v: { len: number; preview: string } }
@@ -378,10 +378,17 @@ export function textToCell(text: string, original: CellValue | undefined): CellV
     // 用户只是敲了几个空格就会被静默写成 0，属于数据损坏
     const t = text.trim();
     if (t !== '') {
+      if (original.t !== 'Float' && /^[+-]?\d+$/.test(t)) {
+        const exact = BigInt(t);
+        if (exact > Number.MAX_SAFE_INTEGER || exact < Number.MIN_SAFE_INTEGER) {
+          return { t: original.t, v: exact.toString() };
+        }
+      }
       const n = Number(t);
       // Infinity / NaN 都不能写进 SQL 字面量；否则后端会静默变成 NULL 或序列化失败。
       if (Number.isFinite(n)) {
-        return original.t === 'Float' ? { t: 'Float', v: n } : { t: 'Int', v: Math.trunc(n) };
+        if (original.t === 'Float') return { t: 'Float', v: n };
+        if (Number.isSafeInteger(n)) return { t: 'Int', v: n };
       }
     }
   }

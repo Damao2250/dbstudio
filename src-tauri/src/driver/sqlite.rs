@@ -184,6 +184,33 @@ impl Connection for SqliteConnection {
         .await
     }
 
+    async fn write_atomic(&self, mut batch: super::atomic::WriteBatch) -> Result<u64> {
+        use super::atomic::{checked, commit_error, rolled_back};
+        // 整个事务持有连接锁，不能在后台仍可提交时提前报告超时。
+        self.blocking(move |conn| {
+            let tx = conn.unchecked_transaction()?;
+            let result = (|| -> Result<u64> {
+                let mut total = 0;
+                while let Some((expected, sql)) = batch.next_write()? {
+                    total += checked(expected, tx.execute(&sql, [])? as u64)?;
+                }
+                batch.check_count(total)?;
+                Ok(total)
+            })();
+            match result {
+                Ok(n) => tx.commit().map(|_| n).map_err(commit_error),
+                Err(error) => Err(rolled_back(error, tx.rollback())),
+            }
+        })
+        .await
+    }
+
+    async fn exec_row(&self, sql: &str) -> Result<u64> {
+        let sql = sql.to_owned();
+        self.blocking_timeout(move |conn| Ok(conn.execute(&sql, [])? as u64))
+            .await
+    }
+
     async fn exec(&self, sql: &str) -> Result<u64> {
         let sql = sql.to_string();
         self.blocking_timeout(move |conn| {
@@ -208,7 +235,7 @@ impl Connection for SqliteConnection {
         let stmts = stmts.to_vec();
         self.blocking_timeout(move |conn| {
             let in_transaction = conn.execute_batch("BEGIN").is_ok();
-            if rollback && !in_transaction {
+            if !in_transaction {
                 return Ok(crate::driver::TxOutcome {
                     steps: Vec::new(),
                     in_transaction: false,
@@ -237,14 +264,26 @@ impl Connection for SqliteConnection {
                         elapsed_ms: started.elapsed().as_millis() as u64,
                     }),
                 }
+                if steps.last().is_some_and(|step| !step.ok) {
+                    break;
+                }
             }
+            let rollback = rollback || steps.iter().any(|step| !step.ok);
             let mut rolled_back = false;
             let mut commit_error = String::new();
             if in_transaction {
                 let stmt = if rollback { "ROLLBACK" } else { "COMMIT" };
                 match conn.execute_batch(stmt) {
                     Ok(()) => rolled_back = rollback,
-                    Err(e) => commit_error = format!("{stmt} 失败：{e}"),
+                    Err(e) => {
+                        commit_error = format!("{stmt} 失败：{e}");
+                        if !rollback && !conn.is_autocommit() {
+                            match conn.execute_batch("ROLLBACK") {
+                                Ok(()) => rolled_back = true,
+                                Err(e) => commit_error.push_str(&format!("；回滚失败：{e}")),
+                            }
+                        }
+                    }
                 }
             }
             Ok(crate::driver::TxOutcome {

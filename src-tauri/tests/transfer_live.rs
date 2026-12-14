@@ -157,6 +157,67 @@ async fn count(conn: &Arc<dyn dbstudio_lib::driver::Connection>, table: &str) ->
 }
 
 #[tokio::test]
+async fn sqlite_atomic_overwrite_preserves_original_on_late_failure() {
+    let tmp = tempfile::tempdir().unwrap();
+    let mut config = cfg();
+    config.kind = DbKind::Sqlite;
+    config.file = Some(
+        tmp.path()
+            .join("overwrite.sqlite")
+            .to_string_lossy()
+            .into_owned(),
+    );
+    let conn = driver_for(DbKind::Sqlite)
+        .unwrap()
+        .connect(&config)
+        .await
+        .unwrap();
+    conn.exec("CREATE TABLE target(id INTEGER PRIMARY KEY); INSERT INTO target VALUES(99)")
+        .await
+        .unwrap();
+    let mut spec = spec(TransferMode::Truncate, 1);
+    spec.target_db = "main".into();
+    spec.target_table = "target".into();
+    spec.source_sql = "SELECT 1 AS id UNION ALL SELECT 1".into();
+    spec.columns = vec![ColumnMap {
+        source: "id".into(),
+        target: "id".into(),
+    }];
+    let mut sink = TestSink::new();
+    let err = run(
+        conn.clone(),
+        conn.clone(),
+        &spec,
+        Default::default(),
+        &mut sink,
+    )
+    .await
+    .unwrap_err();
+    assert!(err.to_string().contains("回滚"), "{err}");
+    assert!(!sink.finished);
+    let (_, rows) = conn.query_rows("SELECT id FROM target", 3).await.unwrap();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0][0].as_text().as_deref(), Some("99"));
+    spec.source_sql = "SELECT 1 AS id UNION ALL SELECT 2".into();
+    let n = run(
+        conn.clone(),
+        conn.clone(),
+        &spec,
+        Default::default(),
+        &mut sink,
+    )
+    .await
+    .unwrap();
+    assert_eq!(n, 2);
+    let (_, rows) = conn
+        .query_rows("SELECT id FROM target ORDER BY id", 3)
+        .await
+        .unwrap();
+    assert_eq!(rows.len(), 2);
+    assert_eq!(rows[1][0].as_text().as_deref(), Some("2"));
+}
+
+#[tokio::test]
 async fn transfer_end_to_end() {
     let driver = driver_for(DbKind::Mysql).unwrap();
     if driver.test(&cfg()).await.is_err() {
@@ -233,6 +294,25 @@ async fn transfer_end_to_end() {
     .await
     .expect("transfer ignore");
     assert_eq!(count(&conn, "_xfer_dst").await, 250, "忽略冲突后行数不变");
+
+    // 校验失败或源查询报错时，不能清空已有记录。
+    let mut no_columns = spec(TransferMode::Truncate, 50);
+    no_columns.columns.clear();
+    let mut bad_source = spec(TransferMode::Truncate, 50);
+    bad_source.source_sql = "SELECT * FROM `damao-test`.`_xfer_missing_table`".into();
+    for invalid in [no_columns, bad_source] {
+        let mut failed = TestSink::new();
+        let result = run(
+            conn.clone(),
+            conn.clone(),
+            &invalid,
+            cancel.clone(),
+            &mut failed,
+        )
+        .await;
+        assert!(result.is_err());
+        assert_eq!(count(&conn, "_xfer_dst").await, 250);
+    }
 
     // 4) 清空后追加 -> 仍是 250（不是 500）
     let mut sink4 = TestSink::new();

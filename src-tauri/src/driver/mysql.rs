@@ -267,6 +267,38 @@ impl Connection for MySqlConnection {
         .map_err(|_| AppError::msg("MySQL 查询超时（5 分钟）"))?
     }
 
+    async fn write_atomic(&self, mut batch: super::atomic::WriteBatch) -> Result<u64> {
+        use super::atomic::{checked, commit_error, rolled_back};
+        let mut conn = self.pool.get_conn().await?;
+        let mut tx = conn
+            .start_transaction(mysql_async::TxOpts::default())
+            .await?;
+        let result: Result<u64> = async {
+            // 先取得表的元数据锁，再检查引擎，拒绝无法回滚的表。
+            let table = self.dialect().qualify(&batch.database, &batch.table);
+            tx.query_drop(format!("SELECT 1 FROM {table} LIMIT 0")).await?;
+            let engine: Option<String> = tx.exec_first(
+                "SELECT COALESCE(ENGINE,'') FROM information_schema.TABLES WHERE TABLE_SCHEMA=? AND TABLE_NAME=?",
+                (batch.database.clone(), batch.table.clone()),
+            ).await?;
+            if !engine.is_some_and(|s| s.eq_ignore_ascii_case("InnoDB")) {
+                return Err(AppError::msg("事务批量写入仅支持 InnoDB 表"));
+            }
+            let mut total = 0;
+            while let Some((expected, sql)) = batch.next_write()? {
+                tokio::time::timeout(self.query_timeout, tx.query_drop(sql)).await
+                    .map_err(|_| AppError::msg("事务写入超时"))??;
+                total += checked(expected, tx.affected_rows())?;
+            }
+            batch.check_count(total)?;
+            Ok(total)
+        }.await;
+        match result {
+            Ok(n) => tx.commit().await.map(|_| n).map_err(commit_error),
+            Err(error) => Err(rolled_back(error, tx.rollback().await)),
+        }
+    }
+
     async fn exec(&self, sql: &str) -> Result<u64> {
         tokio::time::timeout(self.query_timeout, async {
             let mut conn = self.pool.get_conn().await?;
@@ -281,22 +313,41 @@ impl Connection for MySqlConnection {
     ///
     /// 还原备份必须走这里：脚本里的 `USE db` 只对当前连接有效，
     /// 逐条 `exec` 每次从池里拿新连接，`USE` 等于没执行。
-    async fn exec_script(&self, stmts: &[String]) -> Vec<Result<u64>> {
+    async fn run_script(
+        &self,
+        stmts: &[String],
+        continue_on_error: bool,
+        cancel: &std::sync::atomic::AtomicBool,
+    ) -> Vec<super::ScriptStep> {
         let mut out = Vec::with_capacity(stmts.len());
+        if stmts.is_empty() || cancel.load(std::sync::atomic::Ordering::Relaxed) {
+            return out;
+        }
         let mut conn = match self.pool.get_conn().await {
             Ok(c) => c,
             Err(e) => {
-                let msg = e.to_string();
-                return stmts
-                    .iter()
-                    .map(|_| Err(AppError::msg(msg.clone())))
-                    .collect();
+                return vec![super::ScriptStep {
+                    started_ms: chrono::Utc::now().timestamp_millis(),
+                    elapsed_ms: 0,
+                    result: Err(AppError::msg(e.to_string())),
+                }];
             }
         };
         for s in stmts {
-            match conn.query_drop(s).await {
-                Ok(_) => out.push(Ok(conn.affected_rows())),
-                Err(e) => out.push(Err(AppError::msg(e.to_string()))),
+            if cancel.load(std::sync::atomic::Ordering::Relaxed) {
+                break;
+            }
+            let step = super::ScriptStep::run(async {
+                conn.query_drop(s)
+                    .await
+                    .map_err(|e| AppError::msg(e.to_string()))?;
+                Ok(conn.affected_rows())
+            })
+            .await;
+            let stop = !continue_on_error && step.result.is_err();
+            out.push(step);
+            if stop {
+                break;
             }
         }
         out
@@ -324,7 +375,7 @@ impl Connection for MySqlConnection {
                 .await
                 .map(|r| r.is_ok())
                 .unwrap_or(false);
-        if rollback && !in_transaction {
+        if !in_transaction {
             return Ok(crate::driver::TxOutcome {
                 steps: Vec::new(),
                 in_transaction: false,
@@ -393,8 +444,12 @@ impl Connection for MySqlConnection {
                     elapsed_ms: started.elapsed().as_millis() as u64,
                 },
             });
+            if steps.last().is_some_and(|step| !step.ok) {
+                break;
+            }
         }
 
+        let rollback = rollback || steps.iter().any(|step| !step.ok);
         let mut rolled_back = false;
         let mut commit_error = String::new();
         if in_transaction {
