@@ -6,7 +6,7 @@
 
 **开源跨平台**数据库 GUI 客户端。技术栈：**Tauri 2 + Rust + React 19 + TypeScript**。
 
-当前版本 **v0.5.0**，约 **9.2 万行**代码（含测试），**1777 个前端测试 + 484 个 Rust 单元测试 + 118 个集成测试**全绿。
+当前版本 **v0.5.1**。本版改进了批量写入、数据同步和备份还原，详见 [更新日志](CHANGELOG.md)。
 
 > 开源协议：MIT · 欢迎 Issue / PR，见 [CONTRIBUTING.md](CONTRIBUTING.md)。
 
